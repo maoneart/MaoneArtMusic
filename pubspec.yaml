@@ -1,7 +1,7 @@
 name: maoneart_music
 description: "MaoneArt Music - Premium Glassmorphic Music Player & Streaming Client built with Flutter"
 publish_to: 'none'
-version: 1.0.49+50
+version: 1.0.50+51
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -17,6 +17,9 @@ dependencies:
   just_audio: ^0.10.6
   audio_service: ^0.18.19
   video_player: ^2.9.2
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_android_video: ^1.3.8
   webview_flutter: ^4.10.0
 
   # YouTube Audio Extraction & Networking (Musify Custom Engine)

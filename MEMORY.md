@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.49+50 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.50+51 - 6 Desember 2026)
+- **Upgrade Engine Video ke `media_kit` (`libmpv`) + Piped API (`GoTube`/`LibreTube` Formula)**:
+  - Menambahkan `media_kit: ^1.2.6`, `media_kit_video: ^2.0.1`, & `media_kit_libs_android_video: ^1.3.8` (`MediaKit.ensureInitialized()` di `main.dart`) agar `videoOnly` HD `720p`/`1080p` + `AudioTrack.uri` diputar native dalam 1 engine `libmpv` tanpa desync atau batas codec ExoPlayer.
+  - Menambahkan `_fetchPipedOptions` (`pipedapi.kavin.rocks`, `pipedapi.adminforge.de`, `api.piped.yt`) paralel bersama `youtube_explode_dart` di `YoutubeVideoService`, serta `_FullscreenMkPlayer` landscape auto-hide 3 detik di `VideoStreamScreen`.
+
+### (v1.0.49+50 - 6 Desember 2026)
 - **Tap Judul Lagu → Album & Tap Artis → Profil/Pencarian Artis (`PlayerScreen` + `SearchScreen`)**: Menambahkan parameter `initialQuery` & `initialTab` pada `SearchScreen` serta membuat judul lagu & nama penyanyi di `PlayerScreen` dapat diketuk untuk langsung membuka pencarian Album/Single atau Artis lagu yang sedang diputar.
 
 ### (v1.0.48+49 - 6 Desember 2026)

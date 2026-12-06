@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 class VideoStreamItem {
@@ -142,15 +144,94 @@ class YoutubeVideoService {
     }
   }
 
+  static const List<String> _pipedInstances = [
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.adminforge.de',
+    'https://api.piped.yt',
+  ];
+
+  /// LibreTube / GoTube style Piped API extractor for 720p/1080p streams
+  Future<({List<VideoQualityOption> opts, Uri? audioUrl, Map<String, String> headers})?> _fetchPipedOptions(
+    String videoId,
+  ) async {
+    for (final base in _pipedInstances) {
+      try {
+        final res = await http
+            .get(Uri.parse('$base/streams/$videoId'))
+            .timeout(const Duration(seconds: 4));
+        if (res.statusCode != 200) continue;
+        final data = json.decode(res.body);
+        if (data is! Map) continue;
+
+        final List<VideoQualityOption> opts = [];
+        Uri? bestAudio;
+        final audios = data['audioStreams'];
+        if (audios is List && audios.isNotEmpty) {
+          final sortedAud = List<Map>.from(audios.whereType<Map>())
+            ..sort((a, b) => ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0));
+          final aUrl = sortedAud.first['url']?.toString();
+          if (aUrl != null && aUrl.isNotEmpty) bestAudio = Uri.tryParse(aUrl);
+        }
+
+        final videos = data['videoStreams'];
+        if (videos is List) {
+          for (final v in videos.whereType<Map>()) {
+            final urlStr = v['url']?.toString();
+            final h = (v['height'] as num?)?.toInt() ??
+                int.tryParse((v['quality']?.toString() ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ??
+                0;
+            final videoOnly = v['videoOnly'] == true;
+            if (urlStr == null || urlStr.isEmpty || h < 360 || h > 1080) continue;
+            if (videoOnly && bestAudio == null) continue;
+            final uri = Uri.tryParse(urlStr);
+            if (uri == null) continue;
+            opts.add(VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: uri,
+              audioUrl: videoOnly ? bestAudio : null,
+              isMuxed: !videoOnly,
+              headers: const {},
+              sourceTag: videoOnly ? 'pip_dash' : 'pip_mux',
+            ));
+          }
+        }
+
+        final hlsStr = data['hls']?.toString();
+        if (hlsStr != null && hlsStr.isNotEmpty) {
+          final hlsUri = Uri.tryParse(hlsStr);
+          if (hlsUri != null) {
+            opts.add(VideoQualityOption(
+              label: '720p',
+              height: 720,
+              url: hlsUri,
+              isMuxed: true,
+              headers: const {},
+              sourceTag: 'pip_hls',
+            ));
+          }
+        }
+
+        if (opts.isNotEmpty) {
+          return (opts: opts, audioUrl: bestAudio, headers: const <String, String>{});
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   Future<VideoStreamBundle?> resolveStreamBundle(String videoId) async {
     final List<VideoQualityOption> allOptions = [];
     final Set<String> seenKeys = {};
     Uri? primaryAudioUrl;
     Map<String, String> primaryHeaders = const {};
 
+    final pipedFuture = _fetchPipedOptions(videoId);
+
     // Fetch manifests from all clients concurrently (fast, ~3-6s total)
-    final results = await Future.wait(
-      _videoClients.map((client) async {
+    final results = await Future.wait([
+      pipedFuture,
+      ..._videoClients.map((client) async {
         try {
           final manifest = await _yt.videos.streams
               .getManifest(
@@ -254,7 +335,7 @@ class YoutubeVideoService {
           return null;
         }
       }),
-    );
+    ]);
 
     for (final r in results) {
       if (r == null) continue;

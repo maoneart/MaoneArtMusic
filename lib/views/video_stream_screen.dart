@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../providers/player_provider.dart';
@@ -24,6 +26,16 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   List<VideoStreamItem> _videos = [];
   bool _isLoadingList = true;
   String _selectedChip = 'Musik Video';
+
+  mk.Player? _mkPlayer;
+  VideoController? _mkController;
+  bool _mkPlaying = false;
+  Duration _mkPos = Duration.zero;
+  Duration _mkDur = Duration.zero;
+  StreamSubscription? _mkPlaySub;
+  StreamSubscription? _mkPosSub;
+  StreamSubscription? _mkDurSub;
+  StreamSubscription? _mkCompSub;
 
   VideoPlayerController? _controller;
   AudioPlayer? _audioPlayer;
@@ -70,6 +82,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
           'if(window.ytPlayer && window.ytPlayer.pauseVideo) window.ytPlayer.pauseVideo();',
         );
         _setKeepScreenOn(false);
+      } else if (_mkPlayer != null && _mkPlaying) {
+        _mkPlayer?.pause();
+        _setKeepScreenOn(false);
       } else if (_controller?.value.isPlaying == true) {
         _controller?.pause();
         _audioPlayer?.pause();
@@ -96,6 +111,21 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     _setKeepScreenOn(false);
     _syncTimer?.cancel();
     _syncTimer = null;
+    _mkPlaySub?.cancel();
+    _mkPosSub?.cancel();
+    _mkDurSub?.cancel();
+    _mkCompSub?.cancel();
+    _mkPlaySub = null;
+    _mkPosSub = null;
+    _mkDurSub = null;
+    _mkCompSub = null;
+    final oldMk = _mkPlayer;
+    _mkPlayer = null;
+    _mkController = null;
+    _mkPlaying = false;
+    _mkPos = Duration.zero;
+    _mkDur = Duration.zero;
+    oldMk?.dispose();
     _webController = null;
     _useEmbedPlayer = false;
     _embedLoading = false;
@@ -127,6 +157,10 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   Future<void> _playVideo(VideoStreamItem item) async {
+    await _playNativeFallback(item);
+  }
+
+  Future<void> _playWebEmbed(VideoStreamItem item) async {
     final bgMusic = ref.read(playerProvider);
     if (bgMusic.isPlaying) {
       bgMusic.togglePlayPause();
@@ -176,6 +210,10 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   Future<void> _playNativeFallback(VideoStreamItem item) async {
+    final bgMusic = ref.read(playerProvider);
+    if (bgMusic.isPlaying) {
+      bgMusic.togglePlayPause();
+    }
     _disposePlayers();
     setState(() {
       _activeVideo = item;
@@ -219,58 +257,70 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     });
 
     Future<void> initAndPlay(Map<String, String> headersToUse) async {
-      final vCtrl = VideoPlayerController.networkUrl(
-        option.url,
-        httpHeaders: headersToUse,
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      final player = mk.Player(
+        configuration: const mk.PlayerConfiguration(title: 'MaoneArt Video'),
       );
-      AudioPlayer? aPlayer;
+      final controller = VideoController(player);
+      StreamSubscription? errSub;
+      final errorCompleter = Completer<Object>();
+      errSub = player.stream.error.listen((err) {
+        if (err.isNotEmpty && !errorCompleter.isCompleted) {
+          errorCompleter.complete(Exception(err));
+        }
+      });
+
       try {
-        await vCtrl.initialize().timeout(const Duration(seconds: 12));
+        await player.open(
+          mk.Media(option.url.toString(), httpHeaders: headersToUse),
+          play: false,
+        );
 
         final optAudioUrl = option.audioUrl ?? bundle.audioUrl;
         if (!option.isMuxed && optAudioUrl != null) {
-          aPlayer = AudioPlayer();
-          await aPlayer
-              .setAudioSource(
-                AudioSource.uri(optAudioUrl, headers: headersToUse),
-              )
-              .timeout(const Duration(seconds: 12));
-          await vCtrl.setVolume(0.0);
-        } else {
-          await vCtrl.setVolume(1.0);
+          await player.setAudioTrack(mk.AudioTrack.uri(optAudioUrl.toString()));
         }
 
+        if (startAt > Duration.zero) {
+          await player.seek(startAt);
+        }
+
+        await player.play();
+
+        // Wait until libmpv actually decodes duration/frames or reports an error
+        await Future.any([
+          player.stream.duration.firstWhere((d) => d > Duration.zero),
+          errorCompleter.future.then((e) => throw e),
+        ]).timeout(const Duration(seconds: 12));
+
+        errSub.cancel();
         if (!mounted) {
-          vCtrl.dispose();
-          aPlayer?.dispose();
+          player.dispose();
           return;
         }
 
-        if (startAt > Duration.zero && startAt < vCtrl.value.duration) {
-          await vCtrl.seekTo(startAt);
-          if (aPlayer != null) await aPlayer.seek(startAt);
-        }
-
-        vCtrl.addListener(() {
-          if (mounted) setState(() {});
+        _mkPlaySub = player.stream.playing.listen((p) {
+          if (mounted && _mkPlaying != p) setState(() => _mkPlaying = p);
+        });
+        _mkPosSub = player.stream.position.listen((pos) {
+          if (mounted) setState(() => _mkPos = pos);
+        });
+        _mkDurSub = player.stream.duration.listen((dur) {
+          if (mounted && _mkDur != dur) setState(() => _mkDur = dur);
+        });
+        _mkCompSub = player.stream.completed.listen((done) {
+          if (mounted && done) _playNextVideo();
         });
 
-        await vCtrl.play().timeout(const Duration(seconds: 5));
         _setKeepScreenOn(true);
-        if (aPlayer != null) {
-          aPlayer.play();
-          _startAudioSyncWatchdog(vCtrl, aPlayer);
-        }
-
         setState(() {
-          _controller = vCtrl;
-          _audioPlayer = aPlayer;
+          _mkPlayer = player;
+          _mkController = controller;
+          _mkPlaying = true;
           _isResolvingStream = false;
         });
       } catch (e) {
-        vCtrl.dispose();
-        aPlayer?.dispose();
+        errSub.cancel();
+        player.dispose();
         rethrow;
       }
     }
@@ -324,6 +374,16 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   void _togglePlayPause() {
+    if (_mkPlayer != null) {
+      if (_mkPlaying) {
+        _mkPlayer!.pause();
+        _setKeepScreenOn(false);
+      } else {
+        _mkPlayer!.play();
+        _setKeepScreenOn(true);
+      }
+      return;
+    }
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
     if (ctrl.value.isPlaying) {
@@ -338,6 +398,19 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   void _seekRelative(int seconds) {
+    if (_mkPlayer != null) {
+      var target = _mkPos + Duration(seconds: seconds);
+      if (target < Duration.zero) target = Duration.zero;
+      if (_mkDur > Duration.zero && target > _mkDur) target = _mkDur;
+      _mkPlayer!.seek(target);
+      setState(() {
+        _seekOverlayText = seconds < 0 ? '« ${seconds.abs()}s' : '+${seconds}s »';
+      });
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) setState(() => _seekOverlayText = null);
+      });
+      return;
+    }
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
     final cur = ctrl.value.position;
@@ -418,7 +491,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                     onTap: () {
                       Navigator.of(sheetCtx).pop();
                       if (!isSel) {
-                        final pos = _controller?.value.position ?? Duration.zero;
+                        final pos = _mkPlayer != null ? _mkPos : (_controller?.value.position ?? Duration.zero);
                         _startWithQuality(opt, startAt: pos);
                       }
                     },
@@ -439,6 +512,20 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
           builder: (_) => _FullscreenEmbedPlayer(
             controller: _webController!,
             title: _activeVideo?.title ?? '',
+          ),
+        ),
+      );
+      return;
+    }
+    if (_mkPlayer != null && _mkController != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => _FullscreenMkPlayer(
+            player: _mkPlayer!,
+            controller: _mkController!,
+            title: _activeVideo?.title ?? '',
+            qualityLabel: _selectedQuality?.label ?? '',
+            onQualityTap: () => _showQualityPicker(context),
           ),
         ),
       );
@@ -988,6 +1075,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     }
 
     final ctrl = _controller;
+    final hasMk = _mkPlayer != null && _mkController != null;
+    final isReady = hasMk || (ctrl != null && ctrl.value.isInitialized);
+
     return Container(
       margin: EdgeInsets.fromLTRB(isLandscape ? 12 : 16, 6, isLandscape ? 8 : 16, 8),
       decoration: BoxDecoration(
@@ -997,11 +1087,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       ),
       clipBehavior: Clip.antiAlias,
       child: AspectRatio(
-        aspectRatio: (ctrl != null && ctrl.value.isInitialized) ? ctrl.value.aspectRatio : 16 / 9,
+        aspectRatio: (!hasMk && ctrl != null && ctrl.value.isInitialized) ? ctrl.value.aspectRatio : 16 / 9,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (ctrl != null && ctrl.value.isInitialized)
+            if (isReady)
               Positioned.fill(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -1021,7 +1111,12 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                           _togglePlayPause();
                         }
                       },
-                      child: VideoPlayer(ctrl),
+                      child: hasMk
+                          ? Video(
+                              controller: _mkController!,
+                              controls: NoVideoControls,
+                            )
+                          : VideoPlayer(ctrl!),
                     );
                   },
                 ),
@@ -1049,7 +1144,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
-            if (ctrl != null && ctrl.value.isInitialized)
+            if (isReady)
               Positioned(
                 bottom: 6,
                 left: 8,
@@ -1072,7 +1167,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                         constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
                         padding: EdgeInsets.zero,
                         icon: Icon(
-                          ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          (hasMk ? _mkPlaying : ctrl!.value.isPlaying)
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           color: Colors.white,
                           size: 24,
                         ),
@@ -1085,15 +1182,37 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                         onPressed: () => _seekRelative(10),
                       ),
                       Expanded(
-                        child: VideoProgressIndicator(
-                          ctrl,
-                          allowScrubbing: true,
-                          colors: VideoProgressColors(
-                            playedColor: accent,
-                            bufferedColor: Colors.white38,
-                            backgroundColor: Colors.white12,
-                          ),
-                        ),
+                        child: hasMk
+                            ? SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 3,
+                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                                ),
+                                child: Slider(
+                                  value: _mkDur.inMilliseconds > 0
+                                      ? (_mkPos.inMilliseconds / _mkDur.inMilliseconds).clamp(0.0, 1.0)
+                                      : 0.0,
+                                  activeColor: accent,
+                                  inactiveColor: Colors.white24,
+                                  onChanged: (v) {
+                                    if (_mkDur.inMilliseconds > 0) {
+                                      _mkPlayer?.seek(
+                                        Duration(milliseconds: (v * _mkDur.inMilliseconds).round()),
+                                      );
+                                    }
+                                  },
+                                ),
+                              )
+                            : VideoProgressIndicator(
+                                ctrl!,
+                                allowScrubbing: true,
+                                colors: VideoProgressColors(
+                                  playedColor: accent,
+                                  bufferedColor: Colors.white38,
+                                  backgroundColor: Colors.white12,
+                                ),
+                              ),
                       ),
                       const SizedBox(width: 6),
                       if (_selectedQuality != null)
@@ -1479,6 +1598,262 @@ class _FullscreenEmbedPlayerState extends State<_FullscreenEmbedPlayer> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FullscreenMkPlayer extends StatefulWidget {
+  final mk.Player player;
+  final VideoController controller;
+  final String title;
+  final String qualityLabel;
+  final VoidCallback onQualityTap;
+
+  const _FullscreenMkPlayer({
+    required this.player,
+    required this.controller,
+    required this.title,
+    required this.qualityLabel,
+    required this.onQualityTap,
+  });
+
+  @override
+  State<_FullscreenMkPlayer> createState() => _FullscreenMkPlayerState();
+}
+
+class _FullscreenMkPlayerState extends State<_FullscreenMkPlayer> {
+  String? _seekOverlay;
+  Offset? _tapPos;
+  bool _showControls = true;
+  Timer? _hideTimer;
+  bool _playing = true;
+  Duration _pos = Duration.zero;
+  Duration _dur = Duration.zero;
+  StreamSubscription? _playSub;
+  StreamSubscription? _posSub;
+  StreamSubscription? _durSub;
+
+  void _resetHideTimer() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _showControls = false);
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) {
+      _resetHideTimer();
+    } else {
+      _hideTimer?.cancel();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _playing = widget.player.state.playing;
+    _pos = widget.player.state.position;
+    _dur = widget.player.state.duration;
+    _playSub = widget.player.stream.playing.listen((p) {
+      if (mounted) setState(() => _playing = p);
+    });
+    _posSub = widget.player.stream.position.listen((p) {
+      if (mounted) setState(() => _pos = p);
+    });
+    _durSub = widget.player.stream.duration.listen((d) {
+      if (mounted) setState(() => _dur = d);
+    });
+    _resetHideTimer();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _playSub?.cancel();
+    _posSub?.cancel();
+    _durSub?.cancel();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  void _togglePlay() {
+    widget.player.playOrPause();
+    setState(() => _showControls = true);
+    _resetHideTimer();
+  }
+
+  void _seekRel(int seconds) {
+    var target = _pos + Duration(seconds: seconds);
+    if (target < Duration.zero) target = Duration.zero;
+    if (_dur > Duration.zero && target > _dur) target = _dur;
+    widget.player.seek(target);
+    setState(() {
+      _seekOverlay = seconds < 0 ? '« ${seconds.abs()}s' : '+${seconds}s »';
+    });
+    if (_showControls) _resetHideTimer();
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _seekOverlay = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) => _tapPos = d.localPosition,
+                  onDoubleTapDown: (d) => _tapPos = d.localPosition,
+                  onTap: _toggleControls,
+                  onDoubleTap: () {
+                    final w = constraints.maxWidth;
+                    final dx = _tapPos?.dx ?? (w / 2);
+                    if (dx < w * 0.4) {
+                      _seekRel(-10);
+                    } else if (dx > w * 0.6) {
+                      _seekRel(10);
+                    } else {
+                      _togglePlay();
+                    }
+                  },
+                  child: Center(
+                    child: Video(
+                      controller: widget.controller,
+                      controls: NoVideoControls,
+                    ),
+                  ),
+                ),
+                if (_seekOverlay != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.7),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Text(
+                      _seekOverlay!,
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                      opacity: _showControls ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          if (widget.qualityLabel.isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                widget.onQualityTap();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  "${widget.qualityLabel} ▾",
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 18,
+                  left: 18,
+                  right: 18,
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                      opacity: _showControls ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 26),
+                            onPressed: () => _seekRel(-10),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                            onPressed: _togglePlay,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 26),
+                            onPressed: () => _seekRel(10),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              value: _dur.inMilliseconds > 0
+                                  ? (_pos.inMilliseconds / _dur.inMilliseconds).clamp(0.0, 1.0)
+                                  : 0.0,
+                              activeColor: const Color(0xFF007AFF),
+                              inactiveColor: Colors.white24,
+                              onChanged: (v) {
+                                if (_dur.inMilliseconds > 0) {
+                                  widget.player.seek(
+                                    Duration(milliseconds: (v * _dur.inMilliseconds).round()),
+                                  );
+                                }
+                                _resetHideTimer();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

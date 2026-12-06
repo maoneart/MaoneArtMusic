@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:media_kit/media_kit.dart';
 import 'providers/theme_provider.dart';
 import 'services/audio_handler.dart';
 import 'services/youtube_audio_extractor.dart';
@@ -26,6 +27,7 @@ class AppHttpOverrides extends HttpOverrides {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
   HttpOverrides.global = AppHttpOverrides();
 
   SystemChrome.setSystemUIOverlayStyle(

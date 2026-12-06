@@ -975,7 +975,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   title: const Text("Simpan Offline (0s Delay)", style: TextStyle(color: Colors.white)),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
-                    ref.read(libraryProvider).downloadSong(song);
+                    ref.read(libraryProvider).toggleDownloadSong(song);
                   },
                 ),
                 ListTile(

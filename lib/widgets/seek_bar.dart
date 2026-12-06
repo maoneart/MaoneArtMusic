@@ -29,12 +29,12 @@ class SeekBar extends StatelessWidget {
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 4,
-            activeTrackColor: MaoneArtTheme.primaryCyan,
-            inactiveTrackColor: Colors.white.withOpacity(0.2),
-            thumbColor: MaoneArtTheme.primaryCyan,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayColor: MaoneArtTheme.primaryCyan.withOpacity(0.2),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            activeTrackColor: Colors.white.withOpacity(0.92),
+            inactiveTrackColor: Colors.white.withOpacity(0.22),
+            thumbColor: Colors.white,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+            overlayColor: Colors.white.withOpacity(0.18),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
           ),
           child: Slider(
             min: 0.0,

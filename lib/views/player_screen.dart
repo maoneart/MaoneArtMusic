@@ -95,118 +95,135 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ],
               )
             : Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    "SEDANG DIPUTAR",
-                    style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.bold),
-                  ),
-                  if (playerState.isKaraokeMode)
-                    Container(
-                      margin: const EdgeInsets.only(top: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: MaoneArtTheme.spotifyGreen.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.6), width: 0.8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.mic, size: 9, color: MaoneArtTheme.spotifyGreenBright),
-                          SizedBox(width: 2),
-                          Text(
-                            "KARAOKE ON (MINUS-ONE)",
-                            style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: MaoneArtTheme.spotifyGreenBright),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (playerState.isPlayingOffline)
-                    Container(
-                      margin: const EdgeInsets.only(top: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: MaoneArtTheme.spotifyGreen.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.5), width: 0.8),
-                      ),
-                      child: const Text(
-                        "⚡ OFFLINE (0s DELAY)",
-                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: MaoneArtTheme.spotifyGreenBright),
-                      ),
-                    )
-                  else
-                    Container(
-                      margin: const EdgeInsets.only(top: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: MaoneArtTheme.primaryCyan.withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: MaoneArtTheme.primaryCyan.withOpacity(0.45), width: 0.8),
-                      ),
-                      child: const Text(
-                        "● LIVE STREAM",
-                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: MaoneArtTheme.primaryCyan, letterSpacing: 0.6),
-                      ),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.35),
+                      borderRadius: BorderRadius.circular(2),
                     ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.podcasts_rounded, size: 17, color: Colors.white),
+                      const SizedBox(width: 6),
+                      Text(
+                        playerState.isKaraokeMode
+                            ? "Karaoke"
+                            : playerState.isPlayingOffline
+                                ? "Offline"
+                                : "Live Stream",
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: playerState.isPlayingOffline
+                              ? MaoneArtTheme.spotifyGreen
+                              : const Color(0xFFFA243C),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          playerState.isKaraokeMode
+                              ? "● ON"
+                              : playerState.isPlayingOffline
+                                  ? "● 0s"
+                                  : "● LIVE",
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              Icons.graphic_eq_rounded,
-              color: _showVisualizer ? MaoneArtTheme.primaryCyan : Colors.white70,
-              size: isLandscape ? 22 : 24,
-            ),
-            tooltip: "Neon Visualizer",
-            onPressed: () {
-              setState(() {
-                _showVisualizer = !_showVisualizer;
-                _showLyrics = false;
-                _showQueue = false;
-              });
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.tune_rounded,
-              color: playerState.isEqualizerEnabled ? MaoneArtTheme.primaryCyan : Colors.white70,
-              size: isLandscape ? 22 : 24,
-            ),
-            tooltip: "Equalizer & Efek Suara",
-            onPressed: () => showEqualizerModal(context),
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.lyrics_outlined,
-              color: _showLyrics ? MaoneArtTheme.primaryCyan : Colors.white70,
-              size: isLandscape ? 22 : 24,
-            ),
-            tooltip: "Lirik",
-            onPressed: () {
-              setState(() {
-                _showLyrics = !_showLyrics;
-                _showQueue = false;
-                _showVisualizer = false;
-              });
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.queue_music,
-              color: _showQueue ? MaoneArtTheme.primaryCyan : Colors.white70,
-              size: isLandscape ? 22 : 24,
-            ),
-            tooltip: "Antrean",
-            onPressed: () {
-              setState(() {
-                _showQueue = !_showQueue;
-                _showLyrics = false;
-                _showVisualizer = false;
-              });
-            },
-          ),
-        ],
+        actions: isLandscape
+            ? [
+                IconButton(
+                  icon: Icon(
+                    Icons.graphic_eq_rounded,
+                    color: _showVisualizer ? MaoneArtTheme.primaryCyan : Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: "Neon Visualizer",
+                  onPressed: () {
+                    setState(() {
+                      _showVisualizer = !_showVisualizer;
+                      _showLyrics = false;
+                      _showQueue = false;
+                    });
+                  },
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.tune_rounded,
+                    color: playerState.isEqualizerEnabled ? MaoneArtTheme.primaryCyan : Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: "Equalizer & Efek Suara",
+                  onPressed: () => showEqualizerModal(context),
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.lyrics_outlined,
+                    color: _showLyrics ? MaoneArtTheme.primaryCyan : Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: "Lirik",
+                  onPressed: () {
+                    setState(() {
+                      _showLyrics = !_showLyrics;
+                      _showQueue = false;
+                      _showVisualizer = false;
+                    });
+                  },
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.queue_music,
+                    color: _showQueue ? MaoneArtTheme.primaryCyan : Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: "Antrean",
+                  onPressed: () {
+                    setState(() {
+                      _showQueue = !_showQueue;
+                      _showLyrics = false;
+                      _showVisualizer = false;
+                    });
+                  },
+                ),
+              ]
+            : [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: GestureDetector(
+                    onTap: () => _showPlayerMoreSheet(context, playerState, song),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.14),
+                      ),
+                      child: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+              ],
       ),
       body: Stack(
         children: [
@@ -258,7 +275,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
           const SizedBox(height: 16),
 
-          // Apple Music Style Left-Aligned Title, Artist & Clean Action Pills
+          // Player.png Style Left-Aligned Title, Artist & 2 Clean Round Action Pills
           Row(
             children: [
               Expanded(
@@ -271,15 +288,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 21,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.4,
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
-                      '${song.artist} • ${song.album}',
+                      song.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -291,9 +308,42 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ],
                 ),
               ),
-              _buildOfflineDownloadButton(song),
-              _buildStarPlaylistButton(song),
-              _buildFavoriteButton(song),
+              const SizedBox(width: 8),
+              // Star / Favorite round pill
+              GestureDetector(
+                onTap: () => ref.read(libraryProvider).toggleFavorite(song),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withOpacity(0.14),
+                  ),
+                  child: Icon(
+                    ref.watch(libraryProvider).isFavorite(song)
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    color: ref.watch(libraryProvider).isFavorite(song)
+                        ? const Color(0xFFFA243C)
+                        : Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // More options round pill
+              GestureDetector(
+                onTap: () => _showPlayerMoreSheet(context, playerState, song),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withOpacity(0.14),
+                  ),
+                  child: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 20),
+                ),
+              ),
               if (playerState.errorMessage != null) _buildRetryButton(song),
             ],
           ),
@@ -309,36 +359,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             },
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Audio Controls with tactile play button and glowing states
+          // Audio Controls persis Player.png
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: playerState.isShuffle
-                      ? MaoneArtTheme.primaryCyan.withOpacity(0.15)
-                      : Colors.transparent,
+              IconButton(
+                icon: Icon(
+                  Icons.shuffle_rounded,
+                  color: playerState.isShuffle ? const Color(0xFFFA243C) : Colors.white70,
+                  size: 24,
                 ),
-                child: IconButton(
-                  icon: Icon(
-                    Icons.shuffle_rounded,
-                    color: playerState.isShuffle ? MaoneArtTheme.primaryCyan : Colors.white70,
-                    size: 24,
-                  ),
-                  tooltip: "Acak",
-                  onPressed: () => ref.read(playerProvider).toggleShuffle(),
-                ),
+                tooltip: "Acak",
+                onPressed: () => ref.read(playerProvider).toggleShuffle(),
               ),
               IconButton(
-                icon: const Icon(Icons.skip_previous_rounded, size: 38, color: Colors.white),
+                icon: const Icon(Icons.fast_rewind_rounded, size: 38, color: Colors.white),
                 tooltip: "Sebelumnya",
                 onPressed: () => ref.read(playerProvider).previous(),
               ),
 
-              // Animated Play/Pause Button
               _AnimatedPlayButton(
                 size: 68,
                 isLoading: playerState.isLoading,
@@ -347,34 +388,74 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ),
 
               IconButton(
-                icon: const Icon(Icons.skip_next_rounded, size: 38, color: Colors.white),
+                icon: const Icon(Icons.fast_forward_rounded, size: 38, color: Colors.white),
                 tooltip: "Berikutnya",
                 onPressed: () => ref.read(playerProvider).next(),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+              IconButton(
+                icon: Icon(
+                  playerState.repeatMode == MusicRepeatMode.one
+                      ? Icons.repeat_one_rounded
+                      : Icons.repeat_rounded,
                   color: playerState.repeatMode != MusicRepeatMode.off
-                      ? MaoneArtTheme.primaryCyan.withOpacity(0.15)
-                      : Colors.transparent,
+                      ? const Color(0xFFFA243C)
+                      : Colors.white70,
+                  size: 24,
                 ),
-                child: IconButton(
-                  icon: Icon(
-                    playerState.repeatMode == MusicRepeatMode.one
-                        ? Icons.repeat_one_rounded
-                        : Icons.repeat_rounded,
-                    color: playerState.repeatMode != MusicRepeatMode.off
-                        ? MaoneArtTheme.primaryCyan
-                        : Colors.white70,
-                    size: 24,
-                  ),
-                  tooltip: "Ulangi",
-                  onPressed: () => ref.read(playerProvider).toggleRepeatMode(),
-                ),
+                tooltip: "Ulangi",
+                onPressed: () => ref.read(playerProvider).toggleRepeatMode(),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+
+          const SizedBox(height: 10),
+
+          // Bottom 3 Utility Icons persis Player.png: Equalizer/Output | Lyrics | Queue
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              IconButton(
+                icon: Icon(
+                  Icons.podcasts_rounded,
+                  color: playerState.isEqualizerEnabled ? const Color(0xFFFA243C) : Colors.white70,
+                  size: 22,
+                ),
+                tooltip: "Equalizer & Output Audio",
+                onPressed: () => showEqualizerModal(context),
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.lyrics_outlined,
+                  color: _showLyrics ? const Color(0xFFFA243C) : Colors.white70,
+                  size: 22,
+                ),
+                tooltip: "Lirik Sinkron",
+                onPressed: () {
+                  setState(() {
+                    _showLyrics = !_showLyrics;
+                    _showQueue = false;
+                    _showVisualizer = false;
+                  });
+                },
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.format_list_bulleted_rounded,
+                  color: _showQueue ? const Color(0xFFFA243C) : Colors.white70,
+                  size: 22,
+                ),
+                tooltip: "Antrean Lagu",
+                onPressed: () {
+                  setState(() {
+                    _showQueue = !_showQueue;
+                    _showLyrics = false;
+                    _showVisualizer = false;
+                  });
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
         ],
       ),
     );
@@ -863,6 +944,67 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       tooltip: "Coba Putar Ulang",
       onPressed: () {
         ref.read(playerProvider).playSong(song);
+      },
+    );
+  }
+
+  void _showPlayerMoreSheet(BuildContext context, PlayerStateNotifier playerState, dynamic song) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1C1C1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.playlist_add_rounded, color: Colors.white),
+                  title: const Text("Tambah ke Playlist", style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    PlaylistPickerModal.show(context, ref, song);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.download_for_offline_rounded, color: Colors.white),
+                  title: const Text("Simpan Offline (0s Delay)", style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    ref.read(libraryProvider).downloadSong(song);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                  title: Text(
+                    _showVisualizer ? "Tutup Visualizer" : "Buka Neon Visualizer",
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    setState(() {
+                      _showVisualizer = !_showVisualizer;
+                      _showLyrics = false;
+                      _showQueue = false;
+                    });
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded, color: Colors.white),
+                  title: const Text("Equalizer & Kecepatan Audio", style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    showEqualizerModal(context);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
       },
     );
   }

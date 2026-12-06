@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.54+55 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.55+56 - 6 Desember 2026)
+- **Fitur Rekap Musik Nyata (`MusicRecapService` + `RecapScreen`)**:
+  - Mencatat putaran lagu & estimasi menit mendengarkan di `SharedPreferences` (otomatis terisi dari riwayat `StorageService.getRecent()` bila baru pertama dibuka), menampilkan **Total Lagu, Menit Mendengarkan, Top 5 Lagu, Top 3 Artis**, dan tombol **Bagikan Rekap** PNG; dapat diakses dari banner **Rekap Musikmu** di `LibraryScreen` & menu **Pengaturan**.
+- **Fix Saklar Cover ⇄ Video di `PlayerScreen`**: Menambahkan failover loop di seluruh `bundle.options` (`media_kit`) dengan verifikasi `duration > Duration.zero` / `error` listener dan `seek` setelah stream siap agar video langsung jalan saat beralih dari Cover.
+
+### (v1.0.54+55 - 6 Desember 2026)
 - **Tautan Sosial Media TikTok & Instagram di Tentang Aplikasi (`AboutScreen` + `MainActivity.kt`)**: Menambahkan kartu **Ikuti & Hubungi MaoneArt** beserta badge interaktif untuk membuka langsung **TikTok (`https://www.tiktok.com/@maoneart`)**, **Instagram (`https://www.instagram.com/maone_art`)**, GitHub, dan `maoneart.my.id` melalui `openUrl` (`Intent.ACTION_VIEW`).
 
 ### (v1.0.53+54 - 6 Desember 2026)

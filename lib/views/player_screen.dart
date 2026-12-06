@@ -10,6 +10,7 @@ import '../models/artist.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/music_recap_service.dart';
 import '../services/music_service.dart';
 import '../services/youtube_video_service.dart';
 import '../theme/maoneart_theme.dart';
@@ -86,35 +87,65 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
       if (bundle == null || bundle.options.isEmpty) throw Exception('Stream video kosong');
 
-      final opt = bundle.defaultOption;
-      final p = mk.Player(
-        configuration: const mk.PlayerConfiguration(
-          title: 'MaoneArt Video Mode',
-          bufferSize: 16 * 1024 * 1024,
-        ),
-      );
-      final ctrl = VideoController(p);
-      await p.open(
-        mk.Media(opt.url.toString(), httpHeaders: opt.headers ?? bundle.headers),
-        play: false,
-      );
-      final optAudio = opt.audioUrl ?? bundle.audioUrl;
-      if (!opt.isMuxed && optAudio != null) {
-        await p.setAudioTrack(mk.AudioTrack.uri(optAudio.toString()));
-      }
-      if (startPos > Duration.zero) {
-        await p.seek(startPos);
-      }
-      await p.play();
-      _syncKaraokeWakelock(true);
+      // Failover loop across resolved options (720p -> fallback 360p muxed) until one actually plays
+      mk.Player? workingPlayer;
+      VideoController? workingCtrl;
+      for (final opt in bundle.options) {
+        if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
+        final p = mk.Player(
+          configuration: const mk.PlayerConfiguration(
+            title: 'MaoneArt Video Mode',
+            bufferSize: 16 * 1024 * 1024,
+          ),
+        );
+        final ctrl = VideoController(p);
+        final errCompleter = Completer<Object>();
+        final sub = p.stream.error.listen((err) {
+          if (err.isNotEmpty && !errCompleter.isCompleted) {
+            errCompleter.complete(Exception(err));
+          }
+        });
 
+        try {
+          await p.open(
+            mk.Media(opt.url.toString(), httpHeaders: opt.headers ?? bundle.headers),
+            play: false,
+          );
+          final optAudio = opt.audioUrl ?? bundle.audioUrl;
+          if (!opt.isMuxed && optAudio != null) {
+            await p.setAudioTrack(mk.AudioTrack.uri(optAudio.toString()));
+          }
+          await p.play();
+          await Future.any([
+            p.stream.duration.firstWhere((d) => d > Duration.zero),
+            errCompleter.future.then((e) => throw e),
+          ]).timeout(const Duration(seconds: 6));
+
+          if (startPos > Duration.zero) {
+            await p.seek(startPos);
+          }
+          sub.cancel();
+          workingPlayer = p;
+          workingCtrl = ctrl;
+          break;
+        } catch (_) {
+          sub.cancel();
+          p.dispose();
+        }
+      }
+
+      if (workingPlayer == null || workingCtrl == null) {
+        throw Exception('Gagal memuat video');
+      }
+
+      _syncKaraokeWakelock(true);
       if (!mounted || !_showVideoMode || _videoSongId != song.id) {
-        p.dispose();
+        workingPlayer.dispose();
         return;
       }
       setState(() {
-        _mkPlayer = p;
-        _mkController = ctrl;
+        _mkPlayer = workingPlayer;
+        _mkController = workingCtrl;
         _isLoadingVideoMode = false;
       });
     } catch (_) {
@@ -248,6 +279,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final playerState = ref.watch(playerProvider);
     _syncKaraokeWakelock(playerState.isKaraokeMode || _showVideoMode);
     final song = playerState.currentSong;
+    if (song != null) {
+      MusicRecapService.instance.recordPlay(song);
+    }
     if (song != null && _showVideoMode && _videoSongId != null && _videoSongId != song.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _showVideoMode) _switchToVideoMode(song, playerState);

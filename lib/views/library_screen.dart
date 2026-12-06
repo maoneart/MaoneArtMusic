@@ -10,6 +10,7 @@ import '../widgets/song_tile.dart';
 import '../widgets/playlist_picker_modal.dart';
 import '../widgets/maoneart_top_header.dart';
 import 'playlist_detail_screen.dart';
+import 'recap_screen.dart';
 import 'search_screen.dart';
 import 'player_screen.dart';
 
@@ -225,6 +226,50 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                   ],
                 ),
               ),
+
+            // Rekap Musik 2026 Quick Banner
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RecapScreen()),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF581C87), Color(0xFFBE185D)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.auto_graph_rounded, color: Colors.white, size: 22),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Rekap Musikmu",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+                            ),
+                            Text(
+                              "Lihat Top Lagu, Top Artis & bagikan statistikmu",
+                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: Colors.white),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
             // 3 Summary Cards persis Koleksi.png
             Padding(

@@ -11,7 +11,9 @@ import android.view.WindowManager
 import androidx.annotation.NonNull
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
+import java.io.File
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -22,6 +24,7 @@ class MainActivity: AudioServiceActivity() {
     private val VISUALIZER_CHANNEL = "com.maoneart.music/visualizer"
     private val VISUALIZER_STREAM_CHANNEL = "com.maoneart.music/visualizer_stream"
     private val WAKELOCK_CHANNEL = "com.maoneart.music/wakelock"
+    private val SHARE_CHANNEL = "com.maoneart.music/share"
 
     private var visualizer: Visualizer? = null
     private var eventSink: EventChannel.EventSink? = null
@@ -50,6 +53,63 @@ class MainActivity: AudioServiceActivity() {
                 result.success(true)
             } else {
                 result.notImplemented()
+            }
+        }
+
+        // 0b. Share & Lyric Video Export MethodChannel
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "shareText" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    val subject = call.argument<String>("subject") ?: "MaoneArt Music"
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        putExtra(Intent.EXTRA_SUBJECT, subject)
+                    }
+                    startActivity(Intent.createChooser(sendIntent, "Bagikan"))
+                    result.success(true)
+                }
+                "shareFile" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    val mimeType = call.argument<String>("mimeType") ?: "image/png"
+                    val text = call.argument<String>("text")
+                    val file = File(path)
+                    if (!file.exists()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val uri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.fileprovider", file)
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        if (!text.isNullOrEmpty()) putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(sendIntent, "Bagikan Lirik"))
+                    result.success(true)
+                }
+                "exportLyricVideo" -> {
+                    val lines = call.argument<List<String>>("lines") ?: emptyList()
+                    val title = call.argument<String>("title") ?: ""
+                    val artist = call.argument<String>("artist") ?: ""
+                    val ratio = call.argument<String>("ratio") ?: "1:1"
+                    val bgStyle = call.argument<String>("bgStyle") ?: "Kaca"
+                    val fontFamily = call.argument<String>("fontFamily") ?: "Sans"
+                    val fontWeight = call.argument<Int>("fontWeight") ?: 700
+                    val artworkPath = call.argument<String>("artworkPath")
+                    val outPath = call.argument<String>("outPath") ?: ""
+                    Thread {
+                        val ok = try {
+                            LyricVideoExporter.export(lines, title, artist, ratio, bgStyle, fontFamily, fontWeight, artworkPath, outPath)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                            false
+                        }
+                        mainHandler.post { result.success(ok) }
+                    }.start()
+                }
+                else -> result.notImplemented()
             }
         }
 

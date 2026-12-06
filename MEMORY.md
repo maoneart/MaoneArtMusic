@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.51+52 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.52+53 - 6 Desember 2026)
+- **Bagikan Lirik sebagai Gambar PNG & Video MP4 Kata-demi-Kata (`ShareLyricsScreen` + `LyricVideoExporter.kt`)**:
+  - Mendukung rasio **1:1, 4:5, 9:16, 16:9**, latar **Kaca, Polos, Buram, Gradasi**, pilihan jenis huruf (**Sans, Serif, Mono, Rounded**) & ketebalan (**Normal, Medium, Bold, ExtraBold**), serta pemilihan 1–5 baris lirik.
+  - Mode **Video MP4** merender animasi lirik muncul **kata demi kata** secara native via `MediaCodec` + `MediaMuxer` (`LyricVideoExporter.kt`) dan dibagikan lewat `FileProvider`.
+
+### (v1.0.51+52 - 6 Desember 2026)
 - **Optimasi Kecepatan Start & Anti-Buffering Video (`YoutubeVideoService` + `VideoStreamScreen`)**: Memparalelkan 3 instance Piped (timeout 2.5s), membatasi klien ekstraksi ke `[visionOs, android]` (timeout 4s), memasang `bufferSize: 16 MB` pada `media_kit.PlayerConfiguration`, serta timeout start 6 detik agar video cepat play tanpa menunggu lama.
 - **Navigasi Langsung ke Album/Single & Profil Artis/Band (`PlayerScreen` + `SingleDetailScreen` + `ArtistProfileScreen` + `MusicMetadataService`)**:
   - **Tap Nama Penyanyi** di `PlayerScreen` langsung membuka `ArtistProfileScreen` (dilengkapi **Biografi Artis/Band** dari Wikipedia & carousel **Album & Single** yang dapat diklik ke `AlbumDetailScreen`).

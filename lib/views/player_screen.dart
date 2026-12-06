@@ -18,6 +18,7 @@ import '../widgets/equalizer_modal.dart';
 import '../widgets/neon_visualizer.dart';
 import 'album_detail_screen.dart';
 import 'artist_profile_screen.dart';
+import 'share_lyrics_screen.dart';
 import 'single_detail_screen.dart';
 
 class PlayerScreen extends ConsumerStatefulWidget {
@@ -1320,7 +1321,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: () {
+                  final song = playerState.currentSong;
+                  if (song == null) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ShareLyricsScreen(
+                        song: song,
+                        parsedLyrics: playerState.parsedLyrics,
+                        plainLyrics: playerState.plainLyrics ?? playerState.currentLyrics,
+                      ),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(15),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.ios_share_rounded, color: Colors.white, size: 15),
+                ),
+              ),
+              const SizedBox(width: 6),
               InkWell(
                 onTap: () => setState(() => _showLyrics = false),
                 borderRadius: BorderRadius.circular(15),

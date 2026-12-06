@@ -8,7 +8,8 @@ class MaoneArtTheme {
   static const Color spotifyGreen = Color(0xFF1DB954);
   static const Color spotifyGreenBright = Color(0xFF1ED760);
   static const Color iosBlue = Color(0xFF007AFF);
-  static const Color iosPink = Color(0xFFFF2D55);
+  static const Color iosPink = Color(0xFFFA243C);
+  static const Color appleRed = Color(0xFFFA243C);
 
   static const Color bgDark = Color(0xFF000000);
   static const Color bgDarkGrouped = Color(0xFF1C1C1E);
@@ -36,8 +37,7 @@ class MaoneArtTheme {
   static Color borderCol(BuildContext context) =>
       isLight(context) ? const Color(0xFFD1D1D6).withOpacity(0.7) : Colors.white.withOpacity(0.10);
 
-  static Color accent(BuildContext context) =>
-      isLight(context) ? iosBlue : spotifyGreenBright;
+  static Color accent(BuildContext context) => appleRed;
 
   static final ThemeData darkTheme = ThemeData(
     brightness: Brightness.dark,

@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.23+24 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.26+27 - 6 Desember 2026)
+- **Home Apple Music Match (`Contoh.png`) + Aset Kustom**: Mengubah `HomeScreen` sesuai contoh desain (header logo note `logo_note.png` + `Music`, tombol lonceng & profil, carousel banner promo `iklan_1.png`–`iklan_3.png` dengan dot indicator, Live Stream 24/7 card persegi, pill kategori aksen `#FA243C`, dan icon launcher baru `Icon.png` di seluruh mipmap Android).
+
+### (v1.0.23+24 - 6 Desember 2026)
 - **Video HD Quality Selector (360p / 480p / 720p / 1080p) & Double-Tap Skip**: `YoutubeVideoService` kini mengambil stream adaptif `videoOnly` + `audioOnly` AAC untuk resolusi HD hingga 1080p (sinkronisasi `VideoPlayerController` + `AudioPlayer` lokal dengan auto-resync watchdog), serta tombol pemilih kualitas `720p ▾` dan double-tap/tombol skip `-10s`/`+10s` di inline & fullscreen player.
 
 ### (v1.0.21+22 - 6 Desember 2026)

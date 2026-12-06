@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/music_provider.dart';
@@ -8,52 +9,89 @@ import '../widgets/song_tile.dart';
 import '../widgets/playlist_picker_modal.dart';
 import 'search_screen.dart';
 import 'player_screen.dart';
+import 'about_screen.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final PageController _bannerController = PageController();
+  int _bannerIndex = 0;
+  Timer? _bannerTimer;
+
+  static const List<String> _bannerAssets = [
+    'assets/images/iklan_1.png',
+    'assets/images/iklan_2.png',
+    'assets/images/iklan_3.png',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_bannerController.hasClients) return;
+      final next = (_bannerIndex + 1) % _bannerAssets.length;
+      _bannerController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    _bannerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final musicState = ref.watch(musicProvider);
     final playerState = ref.watch(playerProvider);
     final libraryState = ref.watch(libraryProvider);
     final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final textPri = MaoneArtTheme.textPrimary(context);
+    final textSec = MaoneArtTheme.textSecondary(context);
 
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          color: MaoneArtTheme.spotifyGreenBright,
-          backgroundColor: MaoneArtTheme.bgDark,
+          color: MaoneArtTheme.appleRed,
+          backgroundColor: MaoneArtTheme.cardBg(context),
           onRefresh: () => ref.read(musicProvider).fetchTrending(refresh: true),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(bottom: isLandscape ? 85 : 150),
+            padding: EdgeInsets.only(bottom: isLandscape ? 85 : 155),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header Bar ala iOS Large Title
+                // Header Bar persis Contoh.png: Logo Note + "Music" | Bell & Profile
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
                         children: [
-                          Text(
-                            "Dengarkan",
-                            style: TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.7,
-                              color: MaoneArtTheme.textPrimary(context),
-                            ),
+                          Image.asset(
+                            'assets/images/logo_note.png',
+                            height: 26,
+                            color: textPri,
                           ),
+                          const SizedBox(width: 8),
                           Text(
-                            "Top 10 Harian & Live Stream • Bebas Iklan",
+                            "Music",
                             style: TextStyle(
-                              fontSize: 12,
-                              color: MaoneArtTheme.textSecondary(context),
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                              color: textPri,
                             ),
                           ),
                         ],
@@ -61,17 +99,30 @@ class HomeScreen extends ConsumerWidget {
                       Row(
                         children: [
                           IconButton(
-                            icon: Icon(Icons.refresh_rounded, size: 22, color: MaoneArtTheme.accent(context)),
-                            tooltip: "Refresh Top 10",
-                            onPressed: () => ref.read(musicProvider).fetchTrending(refresh: true),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.search_rounded, size: 24, color: MaoneArtTheme.textPrimary(context)),
+                            icon: Icon(Icons.notifications_none_rounded, size: 24, color: textPri),
+                            tooltip: "Refresh Top 10 Harian",
                             onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (context) => const SearchScreen()),
+                              ref.read(musicProvider).fetchTrending(refresh: true);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("Memperbarui tangga lagu harian..."),
+                                  duration: Duration(seconds: 1),
+                                ),
                               );
                             },
+                          ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const AboutScreen()),
+                              );
+                            },
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: MaoneArtTheme.subtleFill(context),
+                              child: Icon(Icons.person_rounded, size: 19, color: textSec),
+                            ),
                           ),
                         ],
                       ),
@@ -79,31 +130,82 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
 
-                const SizedBox(height: 8),
-
-                // Auvalys-style Live Stream Music Channels
+                // Carousel Banner Promo (Iklan 1, 2, 3) + Dots Indicator
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    height: isLandscape ? 160 : 178,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: PageView.builder(
+                        controller: _bannerController,
+                        itemCount: _bannerAssets.length,
+                        onPageChanged: (idx) => setState(() => _bannerIndex = idx),
+                        itemBuilder: (context, idx) {
+                          return GestureDetector(
+                            onTap: () {
+                              if (musicState.trendingSongs.isNotEmpty) {
+                                ref.read(playerProvider).playSong(
+                                      musicState.trendingSongs.first,
+                                      newQueue: musicState.trendingSongs,
+                                      index: 0,
+                                    );
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (context) => const PlayerScreen()),
+                                );
+                              } else {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (context) => const SearchScreen()),
+                                );
+                              }
+                            },
+                            child: Image.asset(
+                              _bannerAssets[idx],
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                            ),
+                          );
+                        },
                       ),
-                      const SizedBox(width: 8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(_bannerAssets.length, (i) {
+                    final active = _bannerIndex == i;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: active ? 7 : 6,
+                      height: active ? 7 : 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: active ? textPri : textSec.withOpacity(0.45),
+                      ),
+                    );
+                  }),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Section: Live Stream 24/7 >
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
                       Text(
                         "Live Stream 24/7",
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
-                          color: MaoneArtTheme.textPrimary(context),
+                          color: textPri,
                         ),
                       ),
+                      Icon(Icons.chevron_right_rounded, color: textSec, size: 22),
                     ],
                   ),
                 ),
@@ -119,7 +221,7 @@ class HomeScreen extends ConsumerWidget {
                         title: "Lo-Fi Chill Live",
                         subtitle: "Santai & Belajar",
                         query: "lofi hip hop chill beats",
-                        colors: [const Color(0xFF1E1B4B), const Color(0xFF312E81)],
+                        colors: [const Color(0xFF7C3AED), const Color(0xFF3B0764)],
                         icon: Icons.headphones_rounded,
                       ),
                       const SizedBox(width: 12),
@@ -129,7 +231,7 @@ class HomeScreen extends ConsumerWidget {
                         title: "Indo Pop Radio",
                         subtitle: "Hits Nusantara",
                         query: "lagu pop indonesia hits terbaru",
-                        colors: [const Color(0xFF4C0519), const Color(0xFF881337)],
+                        colors: [const Color(0xFFE11D48), const Color(0xFF881337)],
                         icon: Icons.radio_rounded,
                       ),
                       const SizedBox(width: 12),
@@ -139,7 +241,7 @@ class HomeScreen extends ConsumerWidget {
                         title: "Acoustic Café",
                         subtitle: "Kopi & Akustik",
                         query: "acoustic chill coffee shop music",
-                        colors: [const Color(0xFF064E3B), const Color(0xFF047857)],
+                        colors: [const Color(0xFF0D9488), const Color(0xFF134E4A)],
                         icon: Icons.music_note_rounded,
                       ),
                       const SizedBox(width: 12),
@@ -149,7 +251,7 @@ class HomeScreen extends ConsumerWidget {
                         title: "DJ & Remix Live",
                         subtitle: "Bass & Energi",
                         query: "dj remix viral indonesia",
-                        colors: [const Color(0xFF0C4A6E), const Color(0xFF0369A1)],
+                        colors: [const Color(0xFF0284C7), const Color(0xFF0C4A6E)],
                         icon: Icons.equalizer_rounded,
                       ),
                       const SizedBox(width: 12),
@@ -159,7 +261,7 @@ class HomeScreen extends ConsumerWidget {
                         title: "Focus Beats",
                         subtitle: "Coding & Kerja",
                         query: "deep focus synthwave instrumental",
-                        colors: [const Color(0xFF1F2937), const Color(0xFF111827)],
+                        colors: [const Color(0xFF374151), const Color(0xFF111827)],
                         icon: Icons.bolt_rounded,
                       ),
                     ],
@@ -168,60 +270,55 @@ class HomeScreen extends ConsumerWidget {
 
                 const SizedBox(height: 20),
 
-                // Top 10 Harian Header + Putar Semua
+                // Section: Top 10 Harian • Category >
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Top 10 Harian • ${musicState.selectedCategory}",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: MaoneArtTheme.textPrimary(context),
-                        ),
-                      ),
-                      if (musicState.isLoadingTrending)
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: MaoneArtTheme.accent(context),
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+                  child: GestureDetector(
+                    onTap: () {
+                      if (musicState.trendingSongs.isNotEmpty) {
+                        ref.read(playerProvider).playSong(
+                              musicState.trendingSongs.first,
+                              newQueue: musicState.trendingSongs,
+                              index: 0,
+                            );
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (context) => const PlayerScreen()),
+                        );
+                      }
+                    },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Top 10 Harian • ${musicState.selectedCategory}",
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: textPri,
                           ),
-                        )
-                      else
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: MaoneArtTheme.accent(context),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          ),
-                          onPressed: () {
-                            if (musicState.trendingSongs.isNotEmpty) {
-                              ref.read(playerProvider).playSong(
-                                    musicState.trendingSongs.first,
-                                    newQueue: musicState.trendingSongs,
-                                    index: 0,
-                                  );
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (context) => const PlayerScreen()),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                          label: const Text("Putar", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                         ),
-                    ],
+                        if (musicState.isLoadingTrending)
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: MaoneArtTheme.appleRed,
+                            ),
+                          )
+                        else
+                          Icon(Icons.chevron_right_rounded, color: textSec, size: 22),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 10),
 
-                // Category Filter Chips (iOS Pill Style)
+                // Category Filter Chips (Contoh.png Pill Style)
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Row(
                     children: [
                       _buildCategoryChip(context, ref, musicState, 'Trending', 'Trending'),
@@ -233,12 +330,12 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // Songs List (Ranked Spotify Style)
+                // Top 10 Songs List
                 if (musicState.trendingSongs.isEmpty && musicState.isLoadingTrending)
                   const Padding(
                     padding: EdgeInsets.all(40),
                     child: Center(
-                      child: CircularProgressIndicator(color: MaoneArtTheme.spotifyGreenBright),
+                      child: CircularProgressIndicator(color: MaoneArtTheme.appleRed),
                     ),
                   )
                 else if (musicState.trendingSongs.isEmpty)
@@ -247,43 +344,37 @@ class HomeScreen extends ConsumerWidget {
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.music_off, size: 48, color: Colors.white.withOpacity(0.4)),
+                          Icon(Icons.music_off, size: 48, color: textSec.withOpacity(0.5)),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             "Tidak ada lagu ditemukan",
-                            style: TextStyle(color: Colors.white70, fontSize: 14),
+                            style: TextStyle(color: textSec, fontSize: 14),
                           ),
                           const SizedBox(height: 8),
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: MaoneArtTheme.spotifyGreen),
+                            style: ElevatedButton.styleFrom(backgroundColor: MaoneArtTheme.appleRed),
                             onPressed: () => ref.read(musicProvider).fetchTrending(),
-                            child: const Text("Coba Lagi", style: TextStyle(color: Colors.black)),
+                            child: const Text("Coba Lagi", style: TextStyle(color: Colors.white)),
                           ),
                         ],
                       ),
                     ),
                   )
                 else
-                  GridView.builder(
+                  ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 520,
-                      mainAxisExtent: 78,
-                      crossAxisSpacing: 0,
-                      mainAxisSpacing: 0,
-                    ),
                     itemCount: musicState.trendingSongs.length,
                     itemBuilder: (context, index) {
                       final song = musicState.trendingSongs[index];
                       final isPlaying = playerState.currentSong?.id == song.id;
-                      final isFav = libraryState.isFavorite(song);
+                      final isFavorite = libraryState.isFavorite(song);
 
                       return SongTile(
                         song: song,
                         rank: index + 1,
                         isPlaying: isPlaying,
-                        isFavorite: isFav,
+                        isFavorite: isFavorite,
                         onFavoriteTap: () {
                           ref.read(libraryProvider).toggleFavorite(song);
                         },
@@ -296,103 +387,13 @@ class HomeScreen extends ConsumerWidget {
                                 newQueue: musicState.trendingSongs,
                                 index: index,
                               );
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (context) => const PlayerScreen()),
-                          );
                         },
                       );
                     },
                   ),
-                SizedBox(height: isLandscape ? 40 : 140),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChartCard(
-    WidgetRef ref,
-    dynamic musicState, {
-    required String title,
-    required String subtitle,
-    required String categoryKey,
-    required List<Color> gradientColors,
-    required IconData icon,
-  }) {
-    final isSelected = musicState.selectedCategory == categoryKey;
-
-    return GestureDetector(
-      onTap: () => ref.read(musicProvider).fetchTrending(category: categoryKey),
-      child: Container(
-        width: 150,
-        height: 160,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: gradientColors,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(
-            color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.12),
-            width: isSelected ? 2.0 : 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon, color: Colors.white, size: 24),
-                if (isSelected)
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: MaoneArtTheme.spotifyGreenBright,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.check, size: 12, color: Colors.black),
-                  ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.white.withOpacity(0.7),
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );
@@ -429,15 +430,15 @@ class HomeScreen extends ConsumerWidget {
         }
       },
       child: SizedBox(
-        width: 126,
+        width: 124,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 126,
-              height: 126,
+              width: 124,
+              height: 124,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 gradient: LinearGradient(
                   colors: colors,
                   begin: Alignment.topLeft,
@@ -454,25 +455,32 @@ class HomeScreen extends ConsumerWidget {
               child: Stack(
                 children: [
                   Center(
-                    child: Icon(icon, color: Colors.white.withOpacity(0.92), size: 44),
+                    child: Icon(icon, color: Colors.white.withOpacity(0.95), size: 46),
                   ),
                   Positioned(
                     top: 8,
                     left: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFF3B30),
-                        borderRadius: BorderRadius.circular(6),
+                        color: const Color(0xFFFA243C),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text(
-                        "LIVE",
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.podcasts_rounded, size: 10, color: Colors.white),
+                          SizedBox(width: 3),
+                          Text(
+                            "LIVE",
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -486,7 +494,7 @@ class HomeScreen extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: MaoneArtTheme.textPrimary(context),
               ),
             ),
@@ -505,9 +513,14 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildCategoryChip(BuildContext context, WidgetRef ref, dynamic musicState, String categoryKey, String label) {
+  Widget _buildCategoryChip(
+    BuildContext context,
+    WidgetRef ref,
+    dynamic musicState,
+    String categoryKey,
+    String label,
+  ) {
     final isSelected = musicState.selectedCategory == categoryKey;
-    final accent = MaoneArtTheme.accent(context);
 
     return GestureDetector(
       onTap: () {
@@ -517,15 +530,19 @@ class HomeScreen extends ConsumerWidget {
       },
       child: Container(
         margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? accent : MaoneArtTheme.subtleFill(context),
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected ? MaoneArtTheme.appleRed : MaoneArtTheme.cardBg(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: isSelected ? MaoneArtTheme.appleRed : MaoneArtTheme.borderCol(context),
+            width: 0.8,
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected ? Colors.white : MaoneArtTheme.textPrimary(context),
           ),

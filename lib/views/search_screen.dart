@@ -19,7 +19,14 @@ import 'album_detail_screen.dart';
 import 'player_screen.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({Key? key}) : super(key: key);
+  final String? initialQuery;
+  final String? initialTab;
+
+  const SearchScreen({
+    Key? key,
+    this.initialQuery,
+    this.initialTab,
+  }) : super(key: key);
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -44,6 +51,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void initState() {
     super.initState();
     _loadHistory();
+    if (widget.initialTab != null &&
+        const ['Semua', 'Lagu', 'Album', 'Artis'].contains(widget.initialTab)) {
+      _selectedTab = widget.initialTab!;
+    }
+    final q = widget.initialQuery?.trim();
+    if (q != null && q.isNotEmpty) {
+      _searchController.text = q;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _triggerSearch(q);
+      });
+    }
   }
 
   Future<void> _loadHistory() async {

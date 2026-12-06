@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.48+49 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.49+50 - 6 Desember 2026)
+- **Tap Judul Lagu → Album & Tap Artis → Profil/Pencarian Artis (`PlayerScreen` + `SearchScreen`)**: Menambahkan parameter `initialQuery` & `initialTab` pada `SearchScreen` serta membuat judul lagu & nama penyanyi di `PlayerScreen` dapat diketuk untuk langsung membuka pencarian Album/Single atau Artis lagu yang sedang diputar.
+
+### (v1.0.48+49 - 6 Desember 2026)
 - **Mesin Lirik 6-Lapis ala GitHub (SimpMusic + YouTube Music Official InnerTube)**:
   - Menambahkan `_fetchSimpMusicLyrics(videoId)` (`api-lyrics.simpmusic.org`) dan `_fetchYtMusicOfficialLyrics(videoId)` (`youtubei/v1/next` → `browse MPLYt...`, mendukung `timedLyricsData` & `musicDescriptionShelfRenderer`) ke `MusicService.getSongLyrics`, melengkapi LRCLIB, Lyrics.ovh, dan YouTube Closed Captions.
 

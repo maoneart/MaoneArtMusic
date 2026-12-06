@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/music_service.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/seek_bar.dart';
@@ -13,6 +15,7 @@ import '../widgets/playlist_picker_modal.dart';
 import '../widgets/synced_lyrics_view.dart';
 import '../widgets/equalizer_modal.dart';
 import '../widgets/neon_visualizer.dart';
+import 'search_screen.dart';
 
 class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({Key? key}) : super(key: key);
@@ -34,6 +37,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     try {
       _wakelockChannel.invokeMethod('setKeepScreenOn', {'enable': enable});
     } catch (_) {}
+  }
+
+  void _openSongAlbumSearch(Song song) {
+    final album = song.album.trim();
+    final hasValidAlbum = album.isNotEmpty &&
+        !album.toLowerCase().contains('youtube') &&
+        !album.toLowerCase().contains('minus-one') &&
+        !album.toLowerCase().contains('single');
+    final query = hasValidAlbum ? album : MusicService.formatSongTitle(song.title);
+    if (query.trim().isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(initialQuery: query, initialTab: 'Album'),
+      ),
+    );
+  }
+
+  void _openArtistSearch(Song song) {
+    var artist = song.artist.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
+    if (artist.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(initialQuery: artist, initialTab: 'Artis'),
+      ),
+    );
   }
 
   @override
@@ -305,26 +333,58 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.4,
-                        color: Colors.white,
+                    GestureDetector(
+                      onTap: () => _openSongAlbumSearch(song),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.4,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: Colors.white.withOpacity(0.55),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      song.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withOpacity(0.72),
+                    GestureDetector(
+                      onTap: () => _openArtistSearch(song),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              song.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                color: Colors.white.withOpacity(0.76),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: Colors.white.withOpacity(0.50),
+                          ),
+                        ],
                       ),
                     ),
                   ],

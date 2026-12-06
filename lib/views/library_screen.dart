@@ -176,7 +176,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
             if (!isLandscape)
               MaoneArtTopHeader(
                 bottomChild: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

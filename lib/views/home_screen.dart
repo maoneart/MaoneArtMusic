@@ -7,7 +7,7 @@ import '../providers/library_provider.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/playlist_picker_modal.dart';
-import '../widgets/maoneart_top_header.dart';
+import 'about_screen.dart';
 import 'search_screen.dart';
 import 'player_screen.dart';
 
@@ -71,19 +71,64 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Unified Header with bg_header.png across all tabs
-                MaoneArtTopHeader(
-                  onNotificationTap: () {
-                    ref.read(musicProvider).fetchTrending(refresh: true);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Memperbarui tangga lagu harian..."),
-                        duration: Duration(seconds: 1),
+                // Header Bar persis Contoh.png: Logo Note + "Music" | Bell & Profile
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Image.asset(
+                            'assets/images/logo_note.png',
+                            height: 26,
+                            color: textPri,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            "Music",
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                              color: textPri,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.notifications_none_rounded, size: 24, color: textPri),
+                            tooltip: "Refresh Top 10 Harian",
+                            onPressed: () {
+                              ref.read(musicProvider).fetchTrending(refresh: true);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("Memperbarui tangga lagu harian..."),
+                                  duration: Duration(seconds: 1),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const AboutScreen()),
+                              );
+                            },
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: MaoneArtTheme.subtleFill(context),
+                              child: Icon(Icons.person_rounded, size: 19, color: textSec),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
 
                 // Carousel Banner Promo (Iklan 1, 2, 3) + Dots Indicator
                 Padding(

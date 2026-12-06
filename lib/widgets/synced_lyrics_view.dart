@@ -23,7 +23,7 @@ class SyncedLyricsView extends StatefulWidget {
   State<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
 
-const double _kLyricLineHeight = 88.0;
+const double _kLyricLineHeight = 68.0;
 
 class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   late final ScrollController _scrollController;
@@ -161,15 +161,32 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
     if (widget.lyrics.isEmpty) {
       if (widget.plainLyrics != null && widget.plainLyrics!.trim().isNotEmpty) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Text(
-            widget.plainLyrics!,
-            style: const TextStyle(
-              fontSize: 16,
-              height: 2.0,
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
+        return ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.08, 0.90, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 22),
+            child: Text(
+              widget.plainLyrics!,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 17,
+                height: 1.85,
+                letterSpacing: -0.2,
+                color: Colors.white.withOpacity(0.92),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         );
@@ -198,78 +215,89 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
         final double containerHeight = constraints.maxHeight;
         final double topBottomPadding = ((containerHeight / 2) - (_kLyricLineHeight / 2)).clamp(16.0, 500.0);
 
-        return NotificationListener<UserScrollNotification>(
-          onNotification: (notification) {
-            _userIsScrolling = notification.direction != ScrollDirection.idle;
-            _lastUserScrollTime = DateTime.now();
-            return false;
-          },
-          child: ListView.builder(
-            controller: _scrollController,
-            itemExtent: _kLyricLineHeight,
-            padding: EdgeInsets.symmetric(
-              vertical: topBottomPadding,
-              horizontal: 16,
-            ),
-            itemCount: widget.lyrics.length,
-            itemBuilder: (context, index) {
-              final line = widget.lyrics[index];
-              final isActive = index == activeIndex;
-              final isPast = index < activeIndex;
-              final isLong = line.text.length > 40;
-              final double activeFontSize = isLong ? 18.0 : 21.0;
-              final double inactiveFontSize = isLong ? 14.0 : 16.0;
+        return ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.12, 0.86, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: NotificationListener<UserScrollNotification>(
+            onNotification: (notification) {
+              _userIsScrolling = notification.direction != ScrollDirection.idle;
+              _lastUserScrollTime = DateTime.now();
+              return false;
+            },
+            child: ListView.builder(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(),
+              itemExtent: _kLyricLineHeight,
+              padding: EdgeInsets.symmetric(
+                vertical: topBottomPadding,
+                horizontal: 8,
+              ),
+              itemCount: widget.lyrics.length,
+              itemBuilder: (context, index) {
+                final line = widget.lyrics[index];
+                final isActive = index == activeIndex;
+                final isPast = index < activeIndex;
+                final isLong = line.text.length > 42;
+                final double activeFontSize = isLong ? 19.0 : 22.0;
+                final double inactiveFontSize = isLong ? 15.0 : 17.0;
 
-              return GestureDetector(
-                onTap: () {
-                  widget.onSeek(line.timestamp);
-                  _lastActiveIndex = index;
-                  _animateScroll(index);
-                },
-                child: Container(
-                  height: _kLyricLineHeight,
-                  alignment: Alignment.center,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 320),
-                    curve: Curves.easeInOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 16.0),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: isActive
-                          ? MaoneArtTheme.primaryCyan.withOpacity(0.16)
-                          : Colors.transparent,
-                      border: isActive
-                          ? Border.all(color: MaoneArtTheme.primaryCyan.withOpacity(0.45), width: 1.2)
-                          : null,
-                    ),
-                    child: Text(
-                      line.text,
-                      textAlign: TextAlign.center,
-                      maxLines: 3,
-                      overflow: TextOverflow.clip,
-                      style: TextStyle(
-                        fontSize: isActive ? activeFontSize : inactiveFontSize,
-                        fontWeight: isActive ? FontWeight.w900 : FontWeight.w500,
-                        height: 1.3,
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    widget.onSeek(line.timestamp);
+                    _lastActiveIndex = index;
+                    _animateScroll(index);
+                  },
+                  child: Container(
+                    height: _kLyricLineHeight,
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 12.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
                         color: isActive
-                            ? Colors.white
-                            : isPast
-                                ? Colors.white.withOpacity(0.35)
-                                : Colors.white.withOpacity(0.65),
-                        shadows: isActive
-                            ? [
-                                Shadow(
-                                  color: MaoneArtTheme.primaryCyan.withOpacity(0.9),
-                                  blurRadius: 20,
-                                ),
-                              ]
-                            : null,
+                            ? Colors.white.withOpacity(0.08)
+                            : Colors.transparent,
+                      ),
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        style: TextStyle(
+                          fontSize: isActive ? activeFontSize : inactiveFontSize,
+                          fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                          height: 1.25,
+                          letterSpacing: isActive ? -0.3 : -0.1,
+                          color: isActive
+                              ? Colors.white
+                              : isPast
+                                  ? Colors.white.withOpacity(0.30)
+                                  : Colors.white.withOpacity(0.54),
+                        ),
+                        child: Text(
+                          line.text,
+                          textAlign: TextAlign.left,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         );
       },

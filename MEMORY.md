@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.41+42 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.42+43 - 6 Desember 2026)
+- **Redesign Tampilan Lirik & Mode Karaoke (`SyncedLyricsView` + `PlayerScreen`)**:
+  - Menghilangkan kotak border cyan kaku pada `SyncedLyricsView`, menggantinya dengan desain Apple Music style rata kiri bersih, `ShaderMask` fade atas-bawah, tinggi baris `68px`, dan `AnimatedDefaultTextStyle` tegas (`22px` bold putih aktif, redup halus untuk baris lain).
+  - Merapikan header Karaoke di `PlayerScreen` (`Karaoke` + badge `MINUS-ONE` + pill `Vokal Asli` satu baris tanpa banner bertumpuk sehingga area lirik jauh lebih luas).
+
+### (v1.0.41+42 - 6 Desember 2026)
 - **Upgrade Video HD 720p/1080p Multi-Client Parallel (`YoutubeVideoService` + `VideoStreamScreen`)**: Mengambil manifest dari `[visionOs, android, tv]` secara paralel (`Future.wait`), menyimpan pasangan `audioUrl` & `headers` per opsi kualitas agar 720p/1080p bisa failover lintas klien sebelum turun ke 360p, serta menambahkan `VideoPlayerOptions(mixWithOthers: true)` agar tidak berebut AudioFocus dengan `AudioPlayer`.
 - **Redesign Header Lirik & Karaoke (`PlayerScreen`)**: Mengganti layout header `_buildLyricsView` dengan `Expanded` + badge `"SINKRON"` ringkas + tombol tutup 28px agar tombol Karaoke & Close tidak pernah meluap keluar kartu.
 

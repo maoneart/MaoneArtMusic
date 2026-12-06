@@ -81,6 +81,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  final GlobalKey _contentKey = GlobalKey();
 
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -105,6 +106,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               child: Stack(
                 children: [
                   IndexedStack(
+                    key: _contentKey,
                     index: _currentIndex,
                     children: _screens,
                   ),
@@ -127,6 +129,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: Stack(
         children: [
           IndexedStack(
+            key: _contentKey,
             index: _currentIndex,
             children: _screens,
           ),

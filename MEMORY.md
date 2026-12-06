@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.17+18 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.18+19 - 6 Desember 2026)
+- **Fix Landscape Video Playback**: Menambahkan `GlobalKey` pada `IndexedStack` di `main.dart` agar state `VideoStreamScreen` dan `VideoPlayerController` tidak ter-dispose saat rotasi layar ke Landscape, serta menambahkan tata letak **Landscape Split-View** (pemutar video di kiri, daftar video di kanan) dan orientasi otomatis pada mode Fullscreen.
+
+### (v1.0.17+18 - 6 Desember 2026)
 - **YouTube Video Stream Tab (`VideoStreamScreen`)**: Menambahkan tab menu **Video** tepat di antara **Cari** dan **Koleksi** pada bottom bar & landscape rail (`main.dart`), ditenagai `video_player` + `YoutubeVideoService` (muxed MP4 tokenless `[android, visionOs]`, bebas iklan, mendukung search, kategori, inline player, dan fullscreen), terisolasi penuh dari mesin audio yang terkunci.
 
 ### (v1.0.16+17 - 6 Desember 2026)

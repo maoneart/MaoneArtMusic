@@ -23,7 +23,7 @@ class SyncedLyricsView extends StatefulWidget {
   State<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
 
-const double _kLyricLineHeight = 68.0;
+const double _kLyricLineHeight = 82.0;
 
 class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   late final ScrollController _scrollController;
@@ -248,8 +248,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                 final isActive = index == activeIndex;
                 final isPast = index < activeIndex;
                 final isLong = line.text.length > 42;
-                final double activeFontSize = isLong ? 19.0 : 22.0;
-                final double inactiveFontSize = isLong ? 15.0 : 17.0;
+                final isVeryLong = line.text.length > 72;
+                final double activeFontSize = isVeryLong ? 15.5 : (isLong ? 18.0 : 21.0);
+                final double inactiveFontSize = isVeryLong ? 13.5 : (isLong ? 15.0 : 16.5);
 
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -289,8 +290,8 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                         child: Text(
                           line.text,
                           textAlign: TextAlign.left,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: 4,
+                          softWrap: true,
                         ),
                       ),
                     ),

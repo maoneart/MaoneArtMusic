@@ -99,12 +99,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       final artistName = _extractRealArtistName(song);
       if (artistName.isEmpty) return;
       final found = await MusicService()
-          .searchArtists(artistName, limit: 1)
+          .searchArtists(artistName)
           .timeout(const Duration(seconds: 4));
       if (!mounted) return;
       final artist = found.isNotEmpty
           ? found.first
-          : Artist(id: artistName, name: artistName, artworkUrl: song.artworkUrl);
+          : Artist(id: artistName, name: artistName, avatarUrl: song.artworkUrl);
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => ArtistProfileScreen(artist: artist)),
       );
@@ -114,7 +114,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => ArtistProfileScreen(
-              artist: Artist(id: artistName, name: artistName, artworkUrl: song.artworkUrl),
+              artist: Artist(id: artistName, name: artistName, avatarUrl: song.artworkUrl),
             ),
           ),
         );

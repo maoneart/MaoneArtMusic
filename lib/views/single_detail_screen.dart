@@ -53,14 +53,14 @@ class _SingleDetailScreenState extends ConsumerState<SingleDetailScreen> {
     final artistName = (_info?.artist.isNotEmpty == true ? _info!.artist : widget.song.artist)
         .replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
         .trim();
-    final found = await _musicService.searchArtists(artistName, limit: 1);
+    final found = await _musicService.searchArtists(artistName);
     if (!mounted) return;
     final artist = found.isNotEmpty
         ? found.first
         : Artist(
             id: artistName,
             name: artistName,
-            artworkUrl: _info?.artworkUrl.isNotEmpty == true ? _info!.artworkUrl : widget.song.artworkUrl,
+            avatarUrl: _info?.artworkUrl.isNotEmpty == true ? _info!.artworkUrl : widget.song.artworkUrl,
           );
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ArtistProfileScreen(artist: artist)),
@@ -99,7 +99,7 @@ class _SingleDetailScreenState extends ConsumerState<SingleDetailScreen> {
                   CachedNetworkImage(
                     imageUrl: art,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(color: MaoneArtTheme.bgDarkSurface),
+                    errorWidget: (_, __, ___) => Container(color: MaoneArtTheme.bgDark),
                   ),
                   Container(
                     decoration: BoxDecoration(

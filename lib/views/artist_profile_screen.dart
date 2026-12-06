@@ -394,7 +394,7 @@ class _ArtistProfileScreenState extends ConsumerState<ArtistProfileScreen> {
                                       errorWidget: (_, __, ___) => Container(
                                         width: 124,
                                         height: 124,
-                                        color: MaoneArtTheme.bgDarkSurface,
+                                        color: MaoneArtTheme.bgDark,
                                         child: const Icon(Icons.album, color: Colors.white38),
                                       ),
                                     ),
@@ -411,7 +411,7 @@ class _ArtistProfileScreenState extends ConsumerState<ArtistProfileScreen> {
                                     ),
                                   ),
                                   Text(
-                                    alb.year.isNotEmpty ? alb.year : "Album / Single",
+                                    (alb.year != null && alb.year!.isNotEmpty) ? alb.year! : "Album / Single",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 11, color: Colors.white54),

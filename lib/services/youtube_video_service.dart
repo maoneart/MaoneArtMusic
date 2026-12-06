@@ -6,6 +6,8 @@ class VideoStreamItem {
   final String channel;
   final String thumbnailUrl;
   final Duration duration;
+  final DateTime? uploadDate;
+  final String uploadDateText;
 
   const VideoStreamItem({
     required this.id,
@@ -13,6 +15,8 @@ class VideoStreamItem {
     required this.channel,
     required this.thumbnailUrl,
     required this.duration,
+    this.uploadDate,
+    this.uploadDateText = '',
   });
 }
 
@@ -42,8 +46,13 @@ class YoutubeVideoService {
 
   Future<List<VideoStreamItem>> searchVideos(String query, {int limit = 16}) async {
     try {
-      final results = await _yt.search.search(query).timeout(const Duration(seconds: 12));
-      return results.take(limit).map((v) {
+      var results = await _yt.search
+          .search(query, filter: SortFilters.uploadDate)
+          .timeout(const Duration(seconds: 12));
+      if (results.isEmpty) {
+        results = await _yt.search.search(query).timeout(const Duration(seconds: 12));
+      }
+      final items = results.take(limit).map((v) {
         return VideoStreamItem(
           id: v.id.value,
           title: v.title,
@@ -52,8 +61,18 @@ class YoutubeVideoService {
               ? v.thumbnails.highResUrl
               : 'https://i.ytimg.com/vi/${v.id.value}/hqdefault.jpg',
           duration: v.duration ?? Duration.zero,
+          uploadDate: v.uploadDate,
+          uploadDateText: v.uploadDateRaw ?? '',
         );
       }).toList();
+
+      // Sort strictly newest first, oldest below
+      items.sort((a, b) {
+        final da = a.uploadDate ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final db = b.uploadDate ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return db.compareTo(da);
+      });
+      return items;
     } catch (e) {
       print('YoutubeVideoService search error: $e');
       return [];

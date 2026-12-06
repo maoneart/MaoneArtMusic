@@ -506,7 +506,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            item.channel,
+                            item.uploadDateText.isNotEmpty
+                                ? '${item.channel} • ${item.uploadDateText}'
+                                : item.channel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

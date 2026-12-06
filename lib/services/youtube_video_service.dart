@@ -162,15 +162,19 @@ class YoutubeVideoService {
 
         final Map<int, VideoQualityOption> byHeight = {};
 
-        // 1. Highest priority: HLS streams (visionOs provides 360p-1080p with video+audio combined!)
+        // 1. Highest priority: HLS streams (visionOs provides 360p-1080p muxed/video streams)
         for (final hls in manifest.hls) {
-          final h = hls.videoResolution.height;
+          if (hls is! VideoStreamInfo) continue;
+          final vHls = hls as VideoStreamInfo;
+          final hasAudio = hls is AudioStreamInfo;
+          if (!hasAudio && audioUrl == null) continue;
+          final h = vHls.videoResolution.height;
           if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
             byHeight[h] = VideoQualityOption(
               label: '${h}p',
               height: h,
               url: hls.url,
-              isMuxed: true,
+              isMuxed: hasAudio,
               headers: headers,
             );
           }

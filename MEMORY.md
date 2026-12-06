@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.47+48 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.48+49 - 6 Desember 2026)
+- **Mesin Lirik 6-Lapis ala GitHub (SimpMusic + YouTube Music Official InnerTube)**:
+  - Menambahkan `_fetchSimpMusicLyrics(videoId)` (`api-lyrics.simpmusic.org`) dan `_fetchYtMusicOfficialLyrics(videoId)` (`youtubei/v1/next` → `browse MPLYt...`, mendukung `timedLyricsData` & `musicDescriptionShelfRenderer`) ke `MusicService.getSongLyrics`, melengkapi LRCLIB, Lyrics.ovh, dan YouTube Closed Captions.
+
+### (v1.0.47+48 - 6 Desember 2026)
 - **Fix Video Embed Playback (`loadRequest` + `Referer`) & Direct 360p Fallback**:
   - Mengganti `loadHtmlString` (`iframe_api`) menjadi `webCtrl.loadRequest(Uri.parse('https://www.youtube.com/embed/...'), headers: {'Referer': 'https://www.youtube.com/'})` agar tidak diblokir WebView Android, plus tombol cepat **"Mode Cepat 360p"** dan menghapus `_LocalVideoProxy` pada fallback native agar stream langsung jalan stabil.
 

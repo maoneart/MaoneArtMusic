@@ -1033,11 +1033,32 @@ class MusicService {
       } catch (_) {}
     }
 
-    // 5. Fallback to Lyrics.ovh plain lyrics if LRCLIB has no entry
-    if (cleanArtist.isNotEmpty && queryTitle.isNotEmpty) {
+    // 4.5. SimpMusic Lyrics API + YouTube Music Official InnerTube Lyrics (GitHub pattern)
+    try {
+      final firstPair = pairs.last; // prefer extracted Artist - Title if present
+      final ytmQuery = '${firstPair.title} ${firstPair.artist}'.trim();
+      final ytmSongs = await searchSongs(ytmQuery.isNotEmpty ? ytmQuery : cleanTitle, limit: 2)
+          .timeout(const Duration(seconds: 4));
+      if (ytmSongs.isNotEmpty) {
+        final vid = ytmSongs.first.youtubeId;
+        if (vid.isNotEmpty) {
+          final results = await Future.wait([
+            _fetchSimpMusicLyrics(vid),
+            _fetchYtMusicOfficialLyrics(vid),
+          ]);
+          for (final r in results) {
+            if (r != null && r.trim().isNotEmpty) return r;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 5. Fallback to Lyrics.ovh plain lyrics if previous sources have no entry
+    for (final p in pairs) {
+      if (p.artist.isEmpty || p.title.isEmpty) continue;
       try {
         final ovhUri = Uri.parse(
-          'https://api.lyrics.ovh/v1/${Uri.encodeComponent(cleanArtist)}/${Uri.encodeComponent(queryTitle)}',
+          'https://api.lyrics.ovh/v1/${Uri.encodeComponent(p.artist)}/${Uri.encodeComponent(p.title)}',
         );
         final res = await http.get(ovhUri).timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
@@ -1089,6 +1110,156 @@ class MusicService {
       }
     } catch (_) {}
 
+    return null;
+  }
+
+  /// SimpMusic Community Lyrics API (maps YouTube videoId -> synced LRC / plain lyrics)
+  Future<String?> _fetchSimpMusicLyrics(String videoId) async {
+    try {
+      final uri = Uri.parse('https://api-lyrics.simpmusic.org/v1/$videoId');
+      final res = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body);
+        final list = decoded is Map ? decoded['data'] : decoded;
+        if (list is List && list.isNotEmpty) {
+          for (final item in list) {
+            if (item is Map) {
+              final synced = item['syncedLyrics']?.toString().trim();
+              if (synced != null && synced.isNotEmpty) return synced;
+            }
+          }
+          for (final item in list) {
+            if (item is Map) {
+              final plain = item['plainLyrics']?.toString().trim();
+              if (plain != null && plain.isNotEmpty) return plain;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// YouTube Music Official InnerTube Lyrics (2-step: youtubei/v1/next -> youtubei/v1/browse MPLYt...)
+  Future<String?> _fetchYtMusicOfficialLyrics(String videoId) async {
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Origin': 'https://music.youtube.com',
+      };
+      const context = {
+        'client': {
+          'clientName': 'WEB_REMIX',
+          'clientVersion': '1.20240401.01.00',
+        },
+      };
+
+      final nextRes = await http
+          .post(
+            Uri.parse('https://music.youtube.com/youtubei/v1/next?prettyPrint=false'),
+            headers: headers,
+            body: json.encode({'context': context, 'videoId': videoId}),
+          )
+          .timeout(const Duration(seconds: 4));
+      if (nextRes.statusCode != 200) return null;
+
+      final nextJson = json.decode(nextRes.body);
+      final browseId = _findBrowseIdPrefix(nextJson, 'MPLYt');
+      if (browseId == null) return null;
+
+      final browseRes = await http
+          .post(
+            Uri.parse('https://music.youtube.com/youtubei/v1/browse?prettyPrint=false'),
+            headers: headers,
+            body: json.encode({'context': context, 'browseId': browseId}),
+          )
+          .timeout(const Duration(seconds: 4));
+      if (browseRes.statusCode != 200) return null;
+
+      final browseJson = json.decode(browseRes.body);
+      final timed = _extractTimedYtmLyrics(browseJson);
+      if (timed != null && timed.isNotEmpty) return timed;
+
+      final plain = _extractPlainYtmLyrics(browseJson);
+      if (plain != null && plain.isNotEmpty) return plain;
+    } catch (_) {}
+    return null;
+  }
+
+  String? _findBrowseIdPrefix(dynamic node, String prefix) {
+    if (node is Map) {
+      final bid = node['browseId'];
+      if (bid is String && bid.startsWith(prefix)) return bid;
+      for (final val in node.values) {
+        final found = _findBrowseIdPrefix(val, prefix);
+        if (found != null) return found;
+      }
+    } else if (node is List) {
+      for (final item in node) {
+        final found = _findBrowseIdPrefix(item, prefix);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  String? _extractTimedYtmLyrics(dynamic node) {
+    if (node is Map) {
+      final timedList = node['timedLyricsData'];
+      if (timedList is List && timedList.isNotEmpty) {
+        final buf = StringBuffer();
+        for (final entry in timedList) {
+          if (entry is Map) {
+            final line = entry['lyricLine']?.toString().trim() ?? '';
+            final startMs = int.tryParse(
+                  entry['cueRange']?['startTimeMilliseconds']?.toString() ?? '',
+                ) ??
+                -1;
+            if (line.isNotEmpty && startMs >= 0) {
+              final d = Duration(milliseconds: startMs);
+              final mm = d.inMinutes.toString().padLeft(2, '0');
+              final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
+              final xx = ((d.inMilliseconds % 1000) ~/ 10).toString().padLeft(2, '0');
+              buf.writeln('[$mm:$ss.$xx] $line');
+            }
+          }
+        }
+        final out = buf.toString().trim();
+        if (out.isNotEmpty) return out;
+      }
+      for (final val in node.values) {
+        final found = _extractTimedYtmLyrics(val);
+        if (found != null) return found;
+      }
+    } else if (node is List) {
+      for (final item in node) {
+        final found = _extractTimedYtmLyrics(item);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  String? _extractPlainYtmLyrics(dynamic node) {
+    if (node is Map) {
+      if (node.containsKey('musicDescriptionShelfRenderer')) {
+        final runs = node['musicDescriptionShelfRenderer']?['description']?['runs'];
+        if (runs is List && runs.isNotEmpty) {
+          final text = runs.map((r) => r['text']?.toString() ?? '').join('').trim();
+          if (text.isNotEmpty) return text;
+        }
+      }
+      for (final val in node.values) {
+        final found = _extractPlainYtmLyrics(val);
+        if (found != null) return found;
+      }
+    } else if (node is List) {
+      for (final item in node) {
+        final found = _extractPlainYtmLyrics(item);
+        if (found != null) return found;
+      }
+    }
     return null;
   }
 

@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.45+46 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.46+47 - 6 Desember 2026)
+- **Sinkronisasi Header White Mode (`MaoneArtTopHeader`)**: Menyesuaikan `bg_header.png` pada Mode Terang (White Mode) dengan opacity 0.22 + gradasi lavender/pink pastel (`#F3E8FF` → `#FDF2F8` → `#FFFFFF`), serta warna teks `"MaoneArt"`, ikon lonceng, dan avatar gelap (`#1A102B`) agar kontras tajam & selaras dengan tema terang.
+
+### (v1.0.45+46 - 6 Desember 2026)
 - **YouTube Embedded Player (WebView Resmi HD 720p/1080p) + Native Fallback (`VideoStreamScreen`)**:
   - Menambahkan `webview_flutter: ^4.10.0` dengan YouTube IFrame API (`baseUrl: 'https://www.youtube.com'`, `vq=hd1080`) di `VideoStreamScreen` agar resolusi 720p/1080p jalan mulus anti-403 di hampir semua video, lengkap dengan `_FullscreenEmbedPlayer` (landscape auto-hide bar 3 detik) dan auto-fallback ke `YoutubeVideoService` (`360p`) bila video memblokir embed.
 - **Teks Lirik Tampil Penuh Tanpa `...` (`SyncedLyricsView`)**: Menghapus `overflow: TextOverflow.ellipsis` dan `maxLines: 2`, menyesuaikan ukuran font adaptif hingga kalimat panjang (`maxLines: 4`, `_kLyricLineHeight = 82.0`) agar seluruh baris lirik tampil penuh.

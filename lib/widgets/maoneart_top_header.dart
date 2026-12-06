@@ -16,15 +16,19 @@ class MaoneArtTopHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final bgCol = Theme.of(context).scaffoldBackgroundColor;
     final isLight = MaoneArtTheme.isLight(context);
+    final headerFg = isLight ? const Color(0xFF1A102B) : Colors.white;
 
     return Stack(
       children: [
         Positioned.fill(
-          child: Image.asset(
-            'assets/images/bg_header.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            cacheWidth: 1080,
+          child: Opacity(
+            opacity: isLight ? 0.22 : 1.0,
+            child: Image.asset(
+              'assets/images/bg_header.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              cacheWidth: 1080,
+            ),
           ),
         ),
         Positioned.fill(
@@ -33,11 +37,17 @@ class MaoneArtTopHeader extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withOpacity(isLight ? 0.05 : 0.08),
-                  bgCol.withOpacity(isLight ? 0.14 : 0.22),
-                  bgCol,
-                ],
+                colors: isLight
+                    ? [
+                        const Color(0xFFF3E8FF).withOpacity(0.55),
+                        const Color(0xFFFDF2F8).withOpacity(0.65),
+                        bgCol,
+                      ]
+                    : [
+                        Colors.black.withOpacity(0.08),
+                        bgCol.withOpacity(0.22),
+                        bgCol,
+                      ],
                 stops: const [0.0, 0.72, 1.0],
               ),
             ),
@@ -69,7 +79,7 @@ class MaoneArtTopHeader extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -79,10 +89,10 @@ class MaoneArtTopHeader extends StatelessWidget {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 height: 1.05,
-                                color: Colors.white,
+                                color: headerFg,
                               ),
                             ),
-                            Text(
+                            const Text(
                               "Music",
                               style: TextStyle(
                                 fontSize: 15,
@@ -99,7 +109,7 @@ class MaoneArtTopHeader extends StatelessWidget {
                       children: [
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.notifications_none_rounded, size: 23, color: Colors.white),
+                          icon: Icon(Icons.notifications_none_rounded, size: 23, color: headerFg),
                           onPressed: onNotificationTap,
                         ),
                         const SizedBox(width: 4),
@@ -111,8 +121,10 @@ class MaoneArtTopHeader extends StatelessWidget {
                           },
                           child: CircleAvatar(
                             radius: 16,
-                            backgroundColor: Colors.white.withOpacity(0.16),
-                            child: const Icon(Icons.person_rounded, size: 19, color: Colors.white),
+                            backgroundColor: isLight
+                                ? const Color(0xFF9333EA).withOpacity(0.12)
+                                : Colors.white.withOpacity(0.16),
+                            child: Icon(Icons.person_rounded, size: 19, color: headerFg),
                           ),
                         ),
                       ],

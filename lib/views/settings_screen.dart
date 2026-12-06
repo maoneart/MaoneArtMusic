@@ -243,9 +243,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       body: SafeArea(
+        top: isLandscape,
         child: Column(
           children: [
-            if (!isLandscape) const MaoneArtTopHeader(),
+            if (!isLandscape)
+              MaoneArtTopHeader(
+                bottomChild: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Pengaturan",
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          color: MaoneArtTheme.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "Atur tampilan, audio, streaming, dan penyimpanan",
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: MaoneArtTheme.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
@@ -254,24 +282,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                "Pengaturan",
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                  color: MaoneArtTheme.textPrimary(context),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                "Atur tampilan, audio, streaming, dan penyimpanan",
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: MaoneArtTheme.textSecondary(context),
-                ),
-              ),
-              const SizedBox(height: 6),
+                    if (isLandscape) ...[
+                      Text(
+                        "Pengaturan",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          color: MaoneArtTheme.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "Atur tampilan, audio, streaming, dan penyimpanan",
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: MaoneArtTheme.textSecondary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
 
               // Section 0: Tampilan
               _buildSectionHeader(context, "Tampilan", Icons.palette_rounded, const Color(0xFFA855F7)),
@@ -446,7 +476,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.info_outline_rounded,
                     iconBgColor: const Color(0xFF9333EA),
                     title: "Tentang Aplikasi",
-                    subtitle: "MaoneArt Music v1.0.35",
+                    subtitle: "MaoneArt Music v1.0.36",
                     showChevron: true,
                     onTap: () {
                       Navigator.of(context).push(
@@ -464,7 +494,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   children: [
                     Text(
-                      "MaoneArt Music v1.0.35",
+                      "MaoneArt Music v1.0.36",
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

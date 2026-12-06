@@ -169,34 +169,62 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
 
     return Scaffold(
       body: SafeArea(
+        top: isLandscape,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!isLandscape) const MaoneArtTopHeader(),
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 4, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Koleksi",
-                    style: TextStyle(
-                      fontSize: isLandscape ? 24 : 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.7,
-                      color: MaoneArtTheme.textPrimary(context),
-                    ),
+            if (!isLandscape)
+              MaoneArtTopHeader(
+                bottomChild: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Koleksi",
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.7,
+                          color: MaoneArtTheme.textPrimary(context),
+                        ),
+                      ),
+                      Text(
+                        "Semua musik favoritmu dalam satu tempat",
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: MaoneArtTheme.textSecondary(context),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    "Semua musik favoritmu dalam satu tempat",
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: MaoneArtTheme.textSecondary(context),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Koleksi",
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.7,
+                        color: MaoneArtTheme.textPrimary(context),
+                      ),
                     ),
-                  ),
-                ],
+                    Text(
+                      "Semua musik favoritmu dalam satu tempat",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: MaoneArtTheme.textSecondary(context),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
 
             // 3 Summary Cards persis Koleksi.png
             Padding(

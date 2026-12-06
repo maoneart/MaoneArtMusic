@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.35+36 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.36+37 - 6 Desember 2026)
+- **Full-Bleed Header Gradient Fade (`MaoneArtTopHeader`)**: Memperluas `bg_header.png` agar membentang penuh dari belakang status bar hingga mencakup judul & subtitle (`bottomChild`) pada `SettingsScreen` dan `LibraryScreen` dengan gradasi fade-out halus menyatu ke latar tema persis seperti referensi `Pengaturan.png`.
+
+### (v1.0.35+36 - 6 Desember 2026)
 - **Built-in DAP Audio DSP & Multi-Band Equalizer (`AudioDspService`)**: Menambahkan `AndroidEqualizer` + `AndroidLoudnessEnhancer` via `AudioPipeline` pada `MyAudioHandler`, preset DSP (*Flat, DAP Studio, Jernih & Vokal, Bass Boost, Akustik*), slider *Clarity & Preamp Gain* (`0–8 dB`), dan 5-band Equalizer interaktif persisten (`SharedPreferences`) langsung di `EqualizerModal`.
 - **Karaoke Keep-Screen-On & Spasi Pengaturan**: Menjaga layar tetap menyala (`FLAG_KEEP_SCREEN_ON`) selama Mode Karaoke aktif di `PlayerScreen`, serta memangkas spasi scroll bawah berlebih di `SettingsScreen`.
 

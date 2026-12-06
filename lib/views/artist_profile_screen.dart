@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../models/album.dart';
 import '../models/artist.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/music_metadata_service.dart';
 import '../services/music_service.dart';
 import '../services/youtube_audio_extractor.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/playlist_picker_modal.dart';
+import 'album_detail_screen.dart';
 import 'player_screen.dart';
 
 class ArtistProfileScreen extends ConsumerStatefulWidget {
@@ -25,6 +29,9 @@ class _ArtistProfileScreenState extends ConsumerState<ArtistProfileScreen> {
   final MusicService _musicService = MusicService();
   bool _isLoading = true;
   List<Song> _songs = [];
+  List<Album> _albums = [];
+  String? _artistBio;
+  bool _expandBio = false;
   String? _errorMessage;
 
   @override
@@ -40,15 +47,25 @@ class _ArtistProfileScreenState extends ConsumerState<ArtistProfileScreen> {
     });
 
     try {
-      final results = await _musicService.getArtistTopSongs(
-        widget.artist.id,
-        widget.artist.name,
-        limit: 50,
-      );
+      final results = await Future.wait([
+        _musicService.getArtistTopSongs(
+          widget.artist.id,
+          widget.artist.name,
+          limit: 50,
+        ),
+        _musicService.searchAlbums(widget.artist.name, limit: 10),
+        MusicMetadataService.instance.fetchArtistBio(widget.artist.name),
+      ]);
+
+      final songs = results[0] as List<Song>;
+      final albums = results[1] as List<Album>;
+      final bio = results[2] as String?;
 
       if (mounted) {
         setState(() {
-          _songs = results;
+          _songs = songs;
+          _albums = albums;
+          _artistBio = bio;
           _isLoading = false;
         });
 
@@ -290,6 +307,124 @@ class _ArtistProfileScreenState extends ConsumerState<ArtistProfileScreen> {
                     ),
 
                   const SizedBox(height: 16),
+
+                  // Biografi Artis / Band
+                  if (_artistBio != null && _artistBio!.isNotEmpty) ...[
+                    GestureDetector(
+                      onTap: () => setState(() => _expandBio = !_expandBio),
+                      child: GlassContainer(
+                        borderRadius: 16,
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  "Tentang Artis / Band",
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Icon(
+                                  _expandBio ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                                  color: Colors.white54,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _artistBio!,
+                              maxLines: _expandBio ? 20 : 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.5,
+                                color: Colors.white.withOpacity(0.75),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Album & Single Artis
+                  if (_albums.isNotEmpty) ...[
+                    const Text(
+                      "Album & Single",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 170,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _albums.length,
+                        itemBuilder: (context, idx) {
+                          final alb = _albums[idx];
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: alb)),
+                              );
+                            },
+                            child: Container(
+                              width: 124,
+                              margin: const EdgeInsets.only(right: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: CachedNetworkImage(
+                                      imageUrl: alb.artworkUrl,
+                                      width: 124,
+                                      height: 124,
+                                      fit: BoxFit.cover,
+                                      errorWidget: (_, __, ___) => Container(
+                                        width: 124,
+                                        height: 124,
+                                        color: MaoneArtTheme.bgDarkSurface,
+                                        child: const Icon(Icons.album, color: Colors.white38),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    alb.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Text(
+                                    alb.year.isNotEmpty ? alb.year : "Album / Single",
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: Colors.white54),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Section Title: Lagu Resmi Terpopuler
                   Row(

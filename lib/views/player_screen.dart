@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../models/artist.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
@@ -15,7 +16,9 @@ import '../widgets/playlist_picker_modal.dart';
 import '../widgets/synced_lyrics_view.dart';
 import '../widgets/equalizer_modal.dart';
 import '../widgets/neon_visualizer.dart';
-import 'search_screen.dart';
+import 'album_detail_screen.dart';
+import 'artist_profile_screen.dart';
+import 'single_detail_screen.dart';
 
 class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({Key? key}) : super(key: key);
@@ -39,29 +42,86 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     } catch (_) {}
   }
 
-  void _openSongAlbumSearch(Song song) {
-    final album = song.album.trim();
-    final hasValidAlbum = album.isNotEmpty &&
-        !album.toLowerCase().contains('youtube') &&
-        !album.toLowerCase().contains('minus-one') &&
-        !album.toLowerCase().contains('single');
-    final query = hasValidAlbum ? album : MusicService.formatSongTitle(song.title);
-    if (query.trim().isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(initialQuery: query, initialTab: 'Album'),
-      ),
-    );
+  bool _isNavigatingMeta = false;
+
+  String _extractRealArtistName(Song song) {
+    final cleanTitle = MusicService.formatSongTitle(song.title);
+    final dashParts = cleanTitle.split(RegExp(r'\s+[-–|]\s+'));
+    if (dashParts.length >= 2 && dashParts.first.trim().isNotEmpty) {
+      return dashParts.first.trim();
+    }
+    return song.artist.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
   }
 
-  void _openArtistSearch(Song song) {
-    var artist = song.artist.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
-    if (artist.isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(initialQuery: artist, initialTab: 'Artis'),
-      ),
-    );
+  Future<void> _openSongAlbumSearch(Song song) async {
+    if (_isNavigatingMeta) return;
+    setState(() => _isNavigatingMeta = true);
+    try {
+      final ms = MusicService();
+      final albumName = song.album.trim();
+      final hasValidAlbum = albumName.isNotEmpty &&
+          !albumName.toLowerCase().contains('youtube') &&
+          !albumName.toLowerCase().contains('minus-one') &&
+          !albumName.toLowerCase().contains('single');
+
+      if (hasValidAlbum) {
+        final artistName = _extractRealArtistName(song);
+        final albums = await ms.searchAlbums('$albumName $artistName', limit: 3)
+            .timeout(const Duration(seconds: 4));
+        if (!mounted) return;
+        if (albums.isNotEmpty) {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: albums.first)),
+          );
+          return;
+        }
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => SingleDetailScreen(song: song)),
+      );
+    } catch (_) {
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => SingleDetailScreen(song: song)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isNavigatingMeta = false);
+    }
+  }
+
+  Future<void> _openArtistSearch(Song song) async {
+    if (_isNavigatingMeta) return;
+    setState(() => _isNavigatingMeta = true);
+    try {
+      final artistName = _extractRealArtistName(song);
+      if (artistName.isEmpty) return;
+      final found = await MusicService()
+          .searchArtists(artistName, limit: 1)
+          .timeout(const Duration(seconds: 4));
+      if (!mounted) return;
+      final artist = found.isNotEmpty
+          ? found.first
+          : Artist(id: artistName, name: artistName, artworkUrl: song.artworkUrl);
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => ArtistProfileScreen(artist: artist)),
+      );
+    } catch (_) {
+      final artistName = _extractRealArtistName(song);
+      if (mounted && artistName.isNotEmpty) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ArtistProfileScreen(
+              artist: Artist(id: artistName, name: artistName, artworkUrl: song.artworkUrl),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isNavigatingMeta = false);
+    }
   }
 
   @override

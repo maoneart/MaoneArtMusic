@@ -258,7 +258,10 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
 
     Future<void> initAndPlay(Map<String, String> headersToUse) async {
       final player = mk.Player(
-        configuration: const mk.PlayerConfiguration(title: 'MaoneArt Video'),
+        configuration: const mk.PlayerConfiguration(
+          title: 'MaoneArt Video',
+          bufferSize: 16 * 1024 * 1024,
+        ),
       );
       final controller = VideoController(player);
       StreamSubscription? errSub;
@@ -286,11 +289,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
 
         await player.play();
 
-        // Wait until libmpv actually decodes duration/frames or reports an error
+        // Wait up to 6s for libmpv to start decoding frames/duration so fallback is snappy
         await Future.any([
           player.stream.duration.firstWhere((d) => d > Duration.zero),
           errorCompleter.future.then((e) => throw e),
-        ]).timeout(const Duration(seconds: 12));
+        ]).timeout(const Duration(seconds: 6));
 
         errSub.cancel();
         if (!mounted) {

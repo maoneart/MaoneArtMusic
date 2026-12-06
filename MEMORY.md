@@ -7,6 +7,7 @@
 
 ## 🚀 Update Terbaru (v1.0.35+36 - 6 Desember 2026)
 - **Built-in DAP Audio DSP & Multi-Band Equalizer (`AudioDspService`)**: Menambahkan `AndroidEqualizer` + `AndroidLoudnessEnhancer` via `AudioPipeline` pada `MyAudioHandler`, preset DSP (*Flat, DAP Studio, Jernih & Vokal, Bass Boost, Akustik*), slider *Clarity & Preamp Gain* (`0–8 dB`), dan 5-band Equalizer interaktif persisten (`SharedPreferences`) langsung di `EqualizerModal`.
+- **Karaoke Keep-Screen-On & Spasi Pengaturan**: Menjaga layar tetap menyala (`FLAG_KEEP_SCREEN_ON`) selama Mode Karaoke aktif di `PlayerScreen`, serta memangkas spasi scroll bawah berlebih di `SettingsScreen`.
 
 ### (v1.0.34+35 - 6 Desember 2026)
 - **Fix Force Close Saat Pindah Aplikasi**:

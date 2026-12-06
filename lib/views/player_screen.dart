@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/player_provider.dart';
@@ -21,13 +22,30 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+  static const MethodChannel _wakelockChannel = MethodChannel('com.maoneart.music/wakelock');
   bool _showLyrics = false;
   bool _showQueue = false;
   bool _showVisualizer = false;
+  bool _lastKeepScreenOn = false;
+
+  void _syncKaraokeWakelock(bool enable) {
+    if (_lastKeepScreenOn == enable) return;
+    _lastKeepScreenOn = enable;
+    try {
+      _wakelockChannel.invokeMethod('setKeepScreenOn', {'enable': enable});
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _syncKaraokeWakelock(false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(playerProvider);
+    _syncKaraokeWakelock(playerState.isKaraokeMode);
     final song = playerState.currentSong;
 
     if (song == null) {

@@ -1040,7 +1040,7 @@ class MusicService {
       final ytmSongs = await searchSongs(ytmQuery.isNotEmpty ? ytmQuery : cleanTitle, limit: 2)
           .timeout(const Duration(seconds: 4));
       if (ytmSongs.isNotEmpty) {
-        final vid = ytmSongs.first.youtubeId;
+        final vid = ytmSongs.first.youtubeId ?? '';
         if (vid.isNotEmpty) {
           final results = await Future.wait([
             _fetchSimpMusicLyrics(vid),

@@ -82,7 +82,7 @@ class AboutScreen extends StatelessWidget {
                       border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.5)),
                     ),
                     child: const Text(
-                      "v1.0.32 (Release 2026)",
+                      "v1.0.33 (Release 2026)",
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

@@ -131,9 +131,16 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     await _startWithQuality(bundle.defaultOption, startAt: Duration.zero);
   }
 
-  Future<void> _startWithQuality(VideoQualityOption option, {Duration startAt = Duration.zero}) async {
+  Future<void> _startWithQuality(
+    VideoQualityOption option, {
+    Duration startAt = Duration.zero,
+    Set<String>? triedLabels,
+  }) async {
     final bundle = _activeBundle;
     if (bundle == null) return;
+
+    final attempted = <String>{...?triedLabels, option.label};
+    final effectiveHeaders = option.headers ?? bundle.headers;
 
     _disposePlayers();
     setState(() {
@@ -142,10 +149,10 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
       _streamError = null;
     });
 
-    try {
+    Future<void> initAndPlay(Map<String, String> headersToUse) async {
       final vCtrl = VideoPlayerController.networkUrl(
         option.url,
-        httpHeaders: bundle.headers,
+        httpHeaders: headersToUse,
       );
       await vCtrl.initialize();
 
@@ -153,7 +160,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
       if (!option.isMuxed && bundle.audioUrl != null) {
         aPlayer = AudioPlayer();
         await aPlayer.setAudioSource(
-          AudioSource.uri(bundle.audioUrl!, headers: bundle.headers),
+          AudioSource.uri(bundle.audioUrl!, headers: headersToUse),
         );
         await vCtrl.setVolume(0.0);
       } else {
@@ -187,12 +194,26 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
         _audioPlayer = aPlayer;
         _isResolvingStream = false;
       });
-    } catch (e) {
-      // Auto-fallback to muxed 360p or lower quality if adaptive HD stream fails
-      final fallbacks = bundle.options.where((o) => o.height < option.height || (o.isMuxed && o.label != option.label)).toList();
+    }
+
+    try {
+      await initAndPlay(effectiveHeaders);
+    } catch (_) {
+      // Retry once with empty headers if custom headers caused 403/ExoPlayer rejection
+      if (effectiveHeaders.isNotEmpty) {
+        try {
+          await initAndPlay(const {});
+          return;
+        } catch (_) {}
+      }
+
+      // Auto-fallback to another untried quality (preferring muxed, never looping)
+      final fallbacks = bundle.options
+          .where((o) => !attempted.contains(o.label))
+          .toList();
       if (fallbacks.isNotEmpty) {
         final nextOpt = fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
-        await _startWithQuality(nextOpt, startAt: startAt);
+        await _startWithQuality(nextOpt, startAt: startAt, triedLabels: attempted);
         return;
       }
       if (mounted) {

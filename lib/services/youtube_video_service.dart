@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 class VideoStreamItem {
@@ -25,12 +26,14 @@ class VideoQualityOption {
   final int height;
   final Uri url;
   final bool isMuxed;
+  final Map<String, String>? headers;
 
   const VideoQualityOption({
     required this.label,
     required this.height,
     required this.url,
     required this.isMuxed,
+    this.headers,
   });
 }
 
@@ -63,11 +66,32 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Tokenless clients supporting both muxed & adaptive DASH streams (visionOs first!)
+  // Tokenless clients supporting both muxed & adaptive DASH/HLS streams
   static const List<YoutubeApiClient> _videoClients = [
     YoutubeApiClient.visionOs,
     YoutubeApiClient.android,
+    YoutubeApiClient.tv,
   ];
+
+  Future<bool> _probeUrl(Uri url, Map<String, String> headers) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final req = await client.getUrl(url).timeout(const Duration(seconds: 4));
+      headers.forEach((k, v) {
+        if (k.toLowerCase() != 'connection') {
+          req.headers.set(k, v);
+        }
+      });
+      req.headers.set('Range', 'bytes=0-1');
+      final res = await req.close().timeout(const Duration(seconds: 4));
+      await res.drain<void>().catchError((_) {});
+      return res.statusCode >= 200 && res.statusCode < 400;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   Future<List<VideoStreamItem>> searchVideos(String query, {int limit = 16}) async {
     try {
@@ -104,6 +128,8 @@ class YoutubeVideoService {
   }
 
   Future<VideoStreamBundle?> resolveStreamBundle(String videoId) async {
+    VideoStreamBundle? fallbackBundle;
+
     for (final client in _videoClients) {
       try {
         final manifest = await _yt.videos.streams
@@ -118,8 +144,8 @@ class YoutubeVideoService {
         final headers = <String, String>{
           if (ua is String) 'User-Agent': ua,
           'Accept': '*/*',
-          'Connection': 'keep-alive',
-          for (final entry in client.headers.entries) entry.key: '${entry.value}',
+          for (final entry in client.headers.entries)
+            if (entry.key.toLowerCase() != 'connection') entry.key: '${entry.value}',
         };
 
         // Pick best compatible AAC/M4A audio for adaptive HD streams
@@ -136,7 +162,35 @@ class YoutubeVideoService {
 
         final Map<int, VideoQualityOption> byHeight = {};
 
-        // 1. Add adaptive videoOnly streams (480p, 720p, 1080p) if audio is available
+        // 1. Highest priority: HLS streams (visionOs provides 360p-1080p with video+audio combined!)
+        for (final hls in manifest.hls) {
+          final h = hls.videoResolution.height;
+          if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
+            byHeight[h] = VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: hls.url,
+              isMuxed: true,
+              headers: headers,
+            );
+          }
+        }
+
+        // 2. Always include muxed streams (360p/720p reliable single-URL playback)
+        for (final m in manifest.muxed) {
+          final h = m.videoResolution.height;
+          if (!byHeight.containsKey(h)) {
+            byHeight[h] = VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: m.url,
+              isMuxed: true,
+              headers: headers,
+            );
+          }
+        }
+
+        // 3. Fallback: Adaptive videoOnly streams (H.264 avc1) + audioOnly
         if (audioUrl != null) {
           final vOnly = manifest.videoOnly
               .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
@@ -159,21 +213,9 @@ class YoutubeVideoService {
                 height: h,
                 url: v.url,
                 isMuxed: false,
+                headers: headers,
               );
             }
-          }
-        }
-
-        // 2. Always include muxed 360p fallback
-        for (final m in manifest.muxed) {
-          final h = m.videoResolution.height;
-          if (!byHeight.containsKey(h)) {
-            byHeight[h] = VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: m.url,
-              isMuxed: true,
-            );
           }
         }
 
@@ -182,15 +224,38 @@ class YoutubeVideoService {
         final options = byHeight.values.toList()
           ..sort((a, b) => b.height.compareTo(a.height));
 
-        return VideoStreamBundle(
+        final bundle = VideoStreamBundle(
           options: options,
           audioUrl: audioUrl,
           headers: headers,
         );
+        fallbackBundle ??= bundle;
+
+        // Verify that the default option URL is reachable (not HTTP 403)
+        final testOpt = bundle.defaultOption;
+        if (await _probeUrl(testOpt.url, headers)) {
+          return bundle;
+        }
+        // Retry probe with minimal headers (no User-Agent/custom headers)
+        if (await _probeUrl(testOpt.url, const {})) {
+          return VideoStreamBundle(
+            options: options
+                .map((o) => VideoQualityOption(
+                      label: o.label,
+                      height: o.height,
+                      url: o.url,
+                      isMuxed: o.isMuxed,
+                      headers: const {},
+                    ))
+                .toList(),
+            audioUrl: audioUrl,
+            headers: const {},
+          );
+        }
       } catch (e) {
         print('YoutubeVideoService resolve error (${client.toString()}): $e');
       }
     }
-    return null;
+    return fallbackBundle;
   }
 }

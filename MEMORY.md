@@ -5,7 +5,13 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.32+33 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.33+34 - 6 Desember 2026)
+- **Fix Video Playback (HLS/Muxed Multi-Client Failover) & Cleanup Launcher Icon**:
+  - `YoutubeVideoService`: Menambahkan `manifest.hls` (prioritas 1), `manifest.muxed`, dan `manifest.videoOnly` lintas klien `[visionOs, android, tv]` dengan verifikasi HTTP probe (`Range: bytes=0-1`, otomatis uji ulang tanpa custom header bila 403) sebelum mengembalikan `VideoStreamBundle`.
+  - `VideoStreamScreen`: Menghapus celah infinite fallback loop menggunakan `triedLabels` dan menambahkan auto-retry dengan header kosong (`const {}`) sebelum fallback ke kualitas lain.
+  - Menghapus `android/app/src/main/res/drawable/ic_launcher.xml` lawas agar launcher icon Android menggunakan `Icon.png` baru secara penuh.
+
+### (v1.0.32+33 - 6 Desember 2026)
 - **Unified Header Background & Halaman Tentang Aplikasi Baru**: Menambahkan `bg_header.png` pada `MaoneArtTopHeader` (dipakai seragam di **Home, Cari, Video, Koleksi, Pengaturan**), serta merombak `AboutScreen` sesuai `Tentang aplikasi .png` menggunakan `bg_tentang.png` & `icon_tentang.png`.
 
 ### (v1.0.29+30 - 6 Desember 2026)

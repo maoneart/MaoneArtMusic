@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.39+40 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.40+41 - 6 Desember 2026)
+- **Fallback Lirik Subtitle/CC YouTube (`getSongLyrics`)**: Menambahkan ekstraksi otomatis YouTube Closed Captions (`_yt.videos.closedCaptions`) ke format `.lrc` tersinkronisasi untuk lagu-lagu baru/official yang belum masuk ke database LRCLIB maupun Lyrics.ovh.
+
+### (v1.0.39+40 - 6 Desember 2026)
 - **Fix Video Anti-Buffering & Anti-Gagal Memuat**: Mengembalikan klien `[visionOs, android]` anti-throttle, menyimpan `muxed` MP4 sebagai jaring pengaman tanpa tertimpa HLS, dan menambahkan timeout 8 detik di `VideoPlayerController.initialize()` + `AudioPlayer.setAudioSource()` agar langsung fallback mulus tanpa buffering tanpa henti.
 - **Perkuat Pencarian Lirik Karaoke (`getSongLyrics`)**: Menambahkan normalisasi `coreTitle` + pembersihan `feat.`/`- Topic`, query LRCLIB berbasis `q=`, serta fallback ke `api.lyrics.ovh` bila LRCLIB kosong.
 

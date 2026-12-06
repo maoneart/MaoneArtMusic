@@ -9,11 +9,25 @@ class MaoneArtTopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textPri = MaoneArtTheme.textPrimary(context);
-    final textSec = MaoneArtTheme.textSecondary(context);
+    final isLight = MaoneArtTheme.isLight(context);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 14, 6),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        image: const DecorationImage(
+          image: AssetImage('assets/images/bg_header.png'),
+          fit: BoxFit.cover,
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isLight ? 0.14 : 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -21,7 +35,7 @@ class MaoneArtTopHeader extends StatelessWidget {
             children: [
               ShaderMask(
                 shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                  colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ).createShader(bounds),
@@ -32,7 +46,7 @@ class MaoneArtTopHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
+              const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -42,10 +56,10 @@ class MaoneArtTopHeader extends StatelessWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       height: 1.05,
-                      color: textPri,
+                      color: Colors.white,
                     ),
                   ),
-                  const Text(
+                  Text(
                     "Music",
                     style: TextStyle(
                       fontSize: 15,
@@ -62,7 +76,7 @@ class MaoneArtTopHeader extends StatelessWidget {
             children: [
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.notifications_none_rounded, size: 23, color: textPri),
+                icon: const Icon(Icons.notifications_none_rounded, size: 23, color: Colors.white),
                 onPressed: onNotificationTap,
               ),
               const SizedBox(width: 4),
@@ -74,8 +88,8 @@ class MaoneArtTopHeader extends StatelessWidget {
                 },
                 child: CircleAvatar(
                   radius: 16,
-                  backgroundColor: MaoneArtTheme.subtleFill(context),
-                  child: Icon(Icons.person_rounded, size: 19, color: textSec),
+                  backgroundColor: Colors.white.withOpacity(0.16),
+                  child: const Icon(Icons.person_rounded, size: 19, color: Colors.white),
                 ),
               ),
             ],

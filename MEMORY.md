@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.29+30 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.32+33 - 6 Desember 2026)
+- **Unified Header Background & Halaman Tentang Aplikasi Baru**: Menambahkan `bg_header.png` pada `MaoneArtTopHeader` (dipakai seragam di **Home, Cari, Video, Koleksi, Pengaturan**), serta merombak `AboutScreen` sesuai `Tentang aplikasi .png` menggunakan `bg_tentang.png` & `icon_tentang.png`.
+
+### (v1.0.29+30 - 6 Desember 2026)
 - **Fix Video 720p Load Failure**: Mengubah urutan klien `YoutubeVideoService` ke `[visionOs, android]` (tokenless anti-403), menyaring keluar codec AV1 (`av01`) serta memprioritaskan H.264 (`avc1`) MP4, dan menambahkan auto-fallback ke `360p` muxed di `VideoStreamScreen` bila stream HD gagal diinisialisasi.
 
 ### (v1.0.28+29 - 6 Desember 2026)

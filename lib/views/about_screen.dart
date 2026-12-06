@@ -1,264 +1,314 @@
 import 'package:flutter/material.dart';
-import '../theme/maoneart_theme.dart';
-import '../widgets/glass_container.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
-
     return Scaffold(
-      backgroundColor: MaoneArtTheme.bgDark,
+      backgroundColor: const Color(0xFF090412),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
-          "Tentang",
+          "Tentang Aplikasi",
           style: TextStyle(
             color: Colors.white,
             fontSize: 18,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
+            fontWeight: FontWeight.w700,
           ),
         ),
         centerTitle: true,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          child: isLandscape
-              ? Column(
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/bg_tentang.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withOpacity(0.28),
+            ),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // App Icon + Title + Version Pill
+                  Container(
+                    width: 78,
+                    height: 78,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFEC4899).withOpacity(0.4),
+                          blurRadius: 22,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset('assets/images/ic_launcher.png', fit: BoxFit.cover),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "MaoneArt Music",
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6B21A8).withOpacity(0.45),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.5)),
+                    ),
+                    child: const Text(
+                      "v1.0.32 (Release 2026)",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    "Aplikasi pemutar musik modern, cepat, dan gratis\nberbasis Flutter.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withOpacity(0.75),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Developer Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF140C24).withOpacity(0.78),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.32)),
+                    ),
+                    child: Row(
                       children: [
-                        // Left: Profile Info
-                        SizedBox(
-                          width: 220,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const SizedBox(height: 12),
-                              _buildProfileAvatar(radius: 46),
-                              const SizedBox(height: 14),
-                              _buildDeveloperName(),
-                              const SizedBox(height: 6),
-                              _buildDeveloperBadge(),
-                            ],
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
+                            ),
+                          ),
+                          child: const CircleAvatar(
+                            radius: 36,
+                            backgroundImage: AssetImage('assets/images/pp.jpg'),
                           ),
                         ),
-                        const SizedBox(width: 18),
-                        // Right: Info Cards
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildSystemInfoCard(),
-                              const SizedBox(height: 14),
-                              _buildAboutAppCard(),
+                              const Text(
+                                "Hermawan",
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF7E22CE).withOpacity(0.45),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  "Developer & Creator",
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFE9D5FF),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  _socialBadge(Icons.code_rounded, Colors.white),
+                                  const SizedBox(width: 8),
+                                  _socialBadge(Icons.play_arrow_rounded, const Color(0xFFFF3B30)),
+                                  const SizedBox(width: 8),
+                                  _socialBadge(Icons.music_note_rounded, Colors.white),
+                                  const SizedBox(width: 8),
+                                  _socialBadge(Icons.language_rounded, Colors.white),
+                                ],
+                              ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    _buildCopyrightFooter(),
-                    const SizedBox(height: 20),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 8),
-                    _buildProfileAvatar(radius: 54),
-                    const SizedBox(height: 16),
-                    _buildDeveloperName(),
-                    const SizedBox(height: 4),
-                    _buildDeveloperBadge(),
-                    const SizedBox(height: 24),
-                    _buildSystemInfoCard(),
-                    const SizedBox(height: 16),
-                    _buildAboutAppCard(),
-                    const SizedBox(height: 28),
-                    _buildCopyrightFooter(),
-                    const SizedBox(height: 32),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
+                  ),
+                  const SizedBox(height: 14),
 
-  Widget _buildProfileAvatar({double radius = 54}) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [
-              MaoneArtTheme.spotifyGreenBright,
-              MaoneArtTheme.primaryCyan,
-              MaoneArtTheme.primaryPurple,
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.35),
-              blurRadius: 20,
-              spreadRadius: 2,
+                  // Informasi Sistem Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF140C24).withOpacity(0.78),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withOpacity(0.14)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.info_outline_rounded, color: Color(0xFFC084FC), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              "Informasi Sistem",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _infoRow(Icons.apps_rounded, "Nama Aplikasi", "MaoneArt Music"),
+                        _infoRow(Icons.layers_rounded, "Versi Rilis", "v1.0.32 (Release 2026)"),
+                        _infoRow(Icons.code_rounded, "Bahasa Program", "Flutter & Dart (Google)"),
+                        _infoRow(Icons.headphones_rounded, "Audio Engine", "ExoPlayer & YouTube Music"),
+                        _infoRow(Icons.palette_rounded, "UI Design", "MaoneArt Glassmorphism", isLast: true),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Tentang MaoneArt Music Card with icon_tentang.png
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF140C24).withOpacity(0.78),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.28)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFACC15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.star_rounded, color: Colors.black, size: 16),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              "Tentang MaoneArt Music",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                "Aplikasi pemutar musik open source berbasis Flutter dengan antarmuka elegan karya MaoneArt. Menyajikan streaming audio & video bebas iklan, pencarian cepat dengan riwayat, lirik sinkron, dan tangga lagu harian secara gratis.",
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white.withOpacity(0.8),
+                                  height: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Image.asset(
+                              'assets/images/icon_tentang.png',
+                              width: 86,
+                              height: 86,
+                              fit: BoxFit.contain,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-        child: CircleAvatar(
-          radius: radius,
-          backgroundColor: const Color(0xFF141927),
-          backgroundImage: const AssetImage('assets/images/pp.jpg'),
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildDeveloperName() {
-    return const Text(
-      "Hermawan",
-      style: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w800,
-        color: Colors.white,
-        letterSpacing: 0.5,
-      ),
-    );
-  }
-
-  Widget _buildDeveloperBadge() {
+  Widget _socialBadge(IconData icon, Color iconColor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      width: 30,
+      height: 30,
       decoration: BoxDecoration(
-        color: MaoneArtTheme.spotifyGreen.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: MaoneArtTheme.spotifyGreen.withOpacity(0.4)),
+        shape: BoxShape.circle,
+        color: Colors.white.withOpacity(0.12),
       ),
-      child: const Text(
-        "Developer & Creator",
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: MaoneArtTheme.spotifyGreenBright,
-        ),
-      ),
+      child: Icon(icon, size: 16, color: iconColor),
     );
   }
 
-  Widget _buildSystemInfoCard() {
-    return GlassContainer(
-      borderRadius: 20,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _infoRow(IconData icon, String label, String value, {bool isLast = false}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      child: Row(
         children: [
-          const Row(
-            children: [
-              Icon(Icons.info_outline, color: MaoneArtTheme.primaryCyan, size: 20),
-              SizedBox(width: 8),
-              Text(
-                "Informasi Sistem",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Divider(color: Colors.white12, height: 1),
-          const SizedBox(height: 14),
-
-          _buildDetailRow(Icons.apps_rounded, "Nama Aplikasi", "MaoneArt Music"),
-          const SizedBox(height: 12),
-          _buildDetailRow(Icons.verified_rounded, "Versi Rilis", "v1.0.0 (Release 2026)"),
-          const SizedBox(height: 12),
-          _buildDetailRow(Icons.code_rounded, "Bahasa Program", "Flutter & Dart (Google)"),
-          const SizedBox(height: 12),
-          _buildDetailRow(Icons.headphones_rounded, "Audio Engine", "ExoPlayer & YouTube Music"),
-          const SizedBox(height: 12),
-          _buildDetailRow(Icons.palette_outlined, "UI Design", "MaoneArt Glassmorphism"),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAboutAppCard() {
-    return GlassContainer(
-      borderRadius: 20,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 20),
-              SizedBox(width: 8),
-              Text(
-                "Tentang MaoneArt Music",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            "Aplikasi pemutar musik modern open source berbasis Flutter dengan antarmuka Glassmorphism elegan karya MaoneArt. Menyajikan streaming audio cepat tanpa batas, pencarian cerdas instan, lirik lagu, dan tangga lagu terpopuler secara gratis.",
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.6,
-              color: Colors.white.withOpacity(0.7),
+          Icon(icon, size: 17, color: const Color(0xFFA855F7)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.72)),
             ),
           ),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCopyrightFooter() {
-    return Text(
-      "© 2026 Hermawan • MaoneArt. All rights reserved.",
-      style: TextStyle(
-        fontSize: 12,
-        color: Colors.white.withOpacity(0.4),
-        fontWeight: FontWeight.w500,
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: MaoneArtTheme.primaryCyan),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.6)),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ],
     );
   }
 }

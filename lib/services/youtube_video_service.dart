@@ -63,10 +63,10 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Tokenless clients supporting both muxed & adaptive DASH streams
+  // Tokenless clients supporting both muxed & adaptive DASH streams (visionOs first!)
   static const List<YoutubeApiClient> _videoClients = [
-    YoutubeApiClient.android,
     YoutubeApiClient.visionOs,
+    YoutubeApiClient.android,
   ];
 
   Future<List<VideoStreamItem>> searchVideos(String query, {int limit = 16}) async {
@@ -138,9 +138,14 @@ class YoutubeVideoService {
 
         // 1. Add adaptive videoOnly streams (480p, 720p, 1080p) if audio is available
         if (audioUrl != null) {
-          final vOnly = manifest.videoOnly.toList();
-          // Prefer MP4 (H.264) for maximum Android hardware decoder compatibility
+          final vOnly = manifest.videoOnly
+              .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
+              .toList();
+          // Prefer H.264 (avc1) + MP4 for universal Android hardware decoder compatibility
           vOnly.sort((a, b) {
+            final aAvc = a.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
+            final bAvc = b.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
+            if (aAvc != bAvc) return bAvc.compareTo(aAvc);
             final aMp4 = a.container.name.toLowerCase() == 'mp4' ? 1 : 0;
             final bMp4 = b.container.name.toLowerCase() == 'mp4' ? 1 : 0;
             if (aMp4 != bMp4) return bMp4.compareTo(aMp4);

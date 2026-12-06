@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.28+29 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.29+30 - 6 Desember 2026)
+- **Fix Video 720p Load Failure**: Mengubah urutan klien `YoutubeVideoService` ke `[visionOs, android]` (tokenless anti-403), menyaring keluar codec AV1 (`av01`) serta memprioritaskan H.264 (`avc1`) MP4, dan menambahkan auto-fallback ke `360p` muxed di `VideoStreamScreen` bila stream HD gagal diinisialisasi.
+
+### (v1.0.28+29 - 6 Desember 2026)
 - **Visual Parity Penuh (`Player.png`, `Video.png`, `Koleksi.png`, `Pengaturan.png`)**: Menyelaraskan seluruh 5 layar utama dengan desain referensi di `/sdcard/Download/Music/`, termasuk `MaoneArtTopHeader`, 3 Summary Cards di `Koleksi`, pill ber-ikon ungu-pink di `Video Stream`, baris ikon + progress bar cache di `Pengaturan`, dan layout `Player.png` pada pemutar penuh.
 
 ### (v1.0.26+27 - 6 Desember 2026)

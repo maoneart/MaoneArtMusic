@@ -188,6 +188,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
         _isResolvingStream = false;
       });
     } catch (e) {
+      // Auto-fallback to muxed 360p or lower quality if adaptive HD stream fails
+      final fallbacks = bundle.options.where((o) => o.height < option.height || (o.isMuxed && o.label != option.label)).toList();
+      if (fallbacks.isNotEmpty) {
+        final nextOpt = fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
+        await _startWithQuality(nextOpt, startAt: startAt);
+        return;
+      }
       if (mounted) {
         setState(() {
           _isResolvingStream = false;

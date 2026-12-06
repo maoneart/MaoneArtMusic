@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../providers/player_provider.dart';
 import '../services/youtube_video_service.dart';
 import '../theme/maoneart_theme.dart';
+import '../widgets/maoneart_top_header.dart';
 
 class VideoStreamScreen extends ConsumerStatefulWidget {
   const VideoStreamScreen({Key? key}) : super(key: key);
@@ -41,6 +42,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     'Konser Live': 'live performance konser musik indonesia full',
     'Podcast': 'podcast indonesia populer terbaru',
     'FYP Viral': 'video klip lagu viral tiktok 2026',
+  };
+
+  final Map<String, IconData> _categoryIcons = const {
+    'Musik Video': Icons.play_circle_outline_rounded,
+    'Konser Live': Icons.podcasts_rounded,
+    'Podcast': Icons.mic_none_rounded,
+    'FYP Viral': Icons.local_fire_department_rounded,
   };
 
   @override
@@ -443,31 +451,51 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!isLandscape)
+                    MaoneArtTopHeader(
+                      onNotificationTap: () => _loadVideos(_categoryQueries[_selectedChip]!),
+                    ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 14, 16, 6),
+                    padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 4, 16, 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Row(
                           children: [
-                            Text(
-                              "Video Stream",
-                              style: TextStyle(
-                                fontSize: isLandscape ? 24 : 30,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.7,
-                                color: MaoneArtTheme.textPrimary(context),
-                              ),
-                            ),
-                            if (!isLandscape)
-                              Text(
-                                "Tonton YouTube bebas iklan hingga 1080p",
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: MaoneArtTheme.textSecondary(context),
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF9333EA), Color(0xFFEC4899)],
                                 ),
                               ),
+                              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 10),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Video Stream",
+                                  style: TextStyle(
+                                    fontSize: isLandscape ? 22 : 26,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.6,
+                                    color: MaoneArtTheme.textPrimary(context),
+                                  ),
+                                ),
+                                if (!isLandscape)
+                                  Text(
+                                    "Tonton YouTube bebas iklan hingga 1080p",
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: MaoneArtTheme.textSecondary(context),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                         if (_activeVideo != null)
@@ -546,12 +574,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                   if (_activeVideo != null) _buildInlinePlayer(context, accent),
 
                   SizedBox(
-                    height: 42,
+                    height: 44,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                       children: _categoryQueries.keys.map((label) {
                         final selected = _selectedChip == label;
+                        final catIcon = _categoryIcons[label] ?? Icons.play_circle_outline_rounded;
                         return GestureDetector(
                           onTap: () {
                             setState(() => _selectedChip = label);
@@ -561,18 +590,30 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                             margin: const EdgeInsets.only(right: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(
-                              color: selected ? accent : MaoneArtTheme.subtleFill(context),
+                              gradient: selected
+                                  ? const LinearGradient(colors: [Color(0xFF9333EA), Color(0xFFEC4899)])
+                                  : null,
+                              color: selected ? null : MaoneArtTheme.subtleFill(context),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Center(
-                              child: Text(
-                                label,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                                  color: selected ? Colors.white : MaoneArtTheme.textPrimary(context),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  catIcon,
+                                  size: 16,
+                                  color: selected ? Colors.white : MaoneArtTheme.textSecondary(context),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                    color: selected ? Colors.white : MaoneArtTheme.textPrimary(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );

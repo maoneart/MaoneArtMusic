@@ -11,6 +11,7 @@ import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/glass_modal.dart';
 import '../widgets/equalizer_modal.dart';
+import '../widgets/maoneart_top_header.dart';
 import 'about_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -24,6 +25,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _audioQuality = 'Tinggi (320kbps)';
   String _cacheSizeText = 'Memuat...';
 
+  double _cacheRatio = 0.0;
+
   @override
   void initState() {
     super.initState();
@@ -36,17 +39,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final mb = bytes / (1024 * 1024);
       if (mounted) {
         setState(() {
+          _cacheRatio = (mb / 500.0).clamp(0.0, 1.0);
           if (mb < 1.0) {
-            _cacheSizeText = '${(bytes / 1024).toStringAsFixed(1)} KB';
+            _cacheSizeText = '${(bytes / 1024).toStringAsFixed(1)} KB / 500 MB Maks';
           } else {
-            _cacheSizeText = '${mb.toStringAsFixed(1)} MB / 500 MB Max';
+            _cacheSizeText = '${mb.toStringAsFixed(1)} MB / 500 MB Maks';
           }
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _cacheSizeText = '0 MB / 500 MB Max';
+          _cacheRatio = 0.0;
+          _cacheSizeText = '0 MB / 500 MB Maks';
         });
       }
     }
@@ -209,17 +214,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
+  Widget _buildSectionHeader(BuildContext context, String title, IconData icon, Color color) {
     return Padding(
-      padding: const EdgeInsets.only(left: 6, top: 18, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
-          color: MaoneArtTheme.textSecondary(context),
-        ),
+      padding: const EdgeInsets.only(left: 2, top: 16, bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: MaoneArtTheme.textPrimary(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -233,44 +243,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0).copyWith(
-            bottom: isLandscape ? 85 : 140,
+          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
+            bottom: isLandscape ? 85 : 145,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // iOS Large Title Header
+              if (!isLandscape) const MaoneArtTopHeader(),
               Text(
                 "Pengaturan",
                 style: TextStyle(
-                  fontSize: 30,
+                  fontSize: 28,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.6,
                   color: MaoneArtTheme.textPrimary(context),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
-                "Tampilan tema, audio & cache offline",
+                "Atur tampilan, audio, streaming, dan penyimpanan",
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 12.5,
                   color: MaoneArtTheme.textSecondary(context),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
 
-              // Section 0: Tampilan Dark / White ala iPhone Settings
-              _buildSectionHeader(context, "TAMPILAN"),
+              // Section 0: Tampilan
+              _buildSectionHeader(context, "Tampilan", Icons.palette_rounded, const Color(0xFFA855F7)),
               _IosGroupedSection(
                 children: [
                   _IosSettingRow(
                     icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                    iconBgColor: isDark ? const Color(0xFF5E5CE6) : const Color(0xFFFF9500),
+                    iconBgColor: isDark ? const Color(0xFF9333EA) : const Color(0xFFFF9500),
                     title: isDark ? "Mode Gelap" : "Mode Terang (White)",
+                    subtitle: "Gunakan tema gelap untuk kenyamanan",
                     onTap: () => ref.read(themeProvider).toggleTheme(),
                     trailing: Switch.adaptive(
                       value: isDark,
-                      activeColor: MaoneArtTheme.accent(context),
+                      activeColor: Colors.white,
+                      activeTrackColor: const Color(0xFF9333EA),
                       onChanged: (val) => ref.read(themeProvider).setDarkMode(val),
                     ),
                   ),
@@ -278,13 +290,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
 
               // Section 1: Audio & Streaming
-              _buildSectionHeader(context, "AUDIO & STREAMING"),
+              _buildSectionHeader(context, "Audio & Streaming", Icons.graphic_eq_rounded, const Color(0xFFEC4899)),
               _IosGroupedSection(
                 children: [
                   _IosSettingRow(
                     icon: Icons.graphic_eq_rounded,
                     iconBgColor: const Color(0xFF007AFF),
                     title: "Kualitas Audio",
+                    subtitle: "Atur kualitas pemutaran musik",
                     valueText: _audioQuality.split(' ')[0],
                     showChevron: true,
                     onTap: _showAudioQualityModal,
@@ -293,6 +306,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.tune_rounded,
                     iconBgColor: const Color(0xFF34C759),
                     title: "Equalizer & Efek",
+                    subtitle: "Sesuaikan suara sesuai selera",
                     valueText: ref.watch(playerProvider).isEqualizerEnabled
                         ? ref.watch(playerProvider).equalizerPreset
                         : "Mati",
@@ -301,33 +315,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   _IosSettingRow(
                     icon: Icons.lyrics_rounded,
-                    iconBgColor: const Color(0xFFAF52DE),
+                    iconBgColor: const Color(0xFFC026D3),
                     title: "Lirik Sinkron",
+                    subtitle: "Tampilkan lirik lagu otomatis",
                     valueText: "Aktif",
+                    showChevron: true,
                   ),
                   _IosSettingRow(
                     icon: Icons.flash_on_rounded,
                     iconBgColor: const Color(0xFFFF9500),
                     title: "Smart Auto-Cache",
+                    subtitle: "Unduh otomatis lagu yang sering diputar",
                     valueText: "Maks 500 MB",
+                    showChevron: true,
                   ),
                 ],
               ),
 
               // Section 2: Penyimpanan & Data
-              _buildSectionHeader(context, "PENYIMPANAN & DATA"),
+              _buildSectionHeader(context, "Penyimpanan & Data", Icons.layers_rounded, const Color(0xFF8B5CF6)),
               _IosGroupedSection(
                 children: [
                   _IosSettingRow(
-                    icon: Icons.pie_chart_rounded,
-                    iconBgColor: const Color(0xFF32ADE6),
+                    icon: Icons.storage_rounded,
+                    iconBgColor: const Color(0xFF007AFF),
                     title: "Cache Offline",
-                    valueText: _cacheSizeText,
+                    subtitle: _cacheSizeText,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 72,
+                          height: 6,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: _cacheRatio,
+                              backgroundColor: MaoneArtTheme.subtleFill(context),
+                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFEC4899)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          "${(_cacheRatio * 100).round()}%",
+                          style: TextStyle(fontSize: 12, color: MaoneArtTheme.textSecondary(context)),
+                        ),
+                      ],
+                    ),
                   ),
                   _IosSettingRow(
-                    icon: Icons.cleaning_services_rounded,
-                    iconBgColor: const Color(0xFFFF9F0A),
+                    icon: Icons.delete_outline_rounded,
+                    iconBgColor: const Color(0xFFFF3B30),
                     title: "Bersihkan Auto-Cache",
+                    subtitle: "Hapus cache lama untuk menghemat ruang",
                     showChevron: true,
                     onTap: () async {
                       final confirm = await MaoneArtGlassModal.showConfirmModal(
@@ -391,15 +432,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
 
-              // Section 3: Informasi Aplikasi
-              _buildSectionHeader(context, "INFORMASI"),
+              // Section 3: Lainnya
+              _buildSectionHeader(context, "Lainnya", Icons.settings_rounded, const Color(0xFF8B5CF6)),
               _IosGroupedSection(
                 children: [
                   _IosSettingRow(
                     icon: Icons.info_outline_rounded,
-                    iconBgColor: const Color(0xFF8E8E93),
-                    title: "Tentang MaoneArt Music",
-                    valueText: "v1.0.23",
+                    iconBgColor: const Color(0xFF9333EA),
+                    title: "Tentang Aplikasi",
+                    subtitle: "MaoneArt Music v1.0.28",
                     showChevron: true,
                     onTap: () {
                       Navigator.of(context).push(
@@ -481,6 +522,7 @@ class _IosSettingRow extends StatelessWidget {
   final IconData icon;
   final Color iconBgColor;
   final String title;
+  final String? subtitle;
   final String? valueText;
   final bool showChevron;
   final Widget? trailing;
@@ -490,6 +532,7 @@ class _IosSettingRow extends StatelessWidget {
     required this.icon,
     required this.iconBgColor,
     required this.title,
+    this.subtitle,
     this.valueText,
     this.showChevron = false,
     this.trailing,
@@ -508,23 +551,39 @@ class _IosSettingRow extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: iconBgColor,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(icon, color: Colors.white, size: 18),
+                child: Icon(icon, color: Colors.white, size: 19),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w500,
-                    color: MaoneArtTheme.textPrimary(context),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: MaoneArtTheme.textPrimary(context),
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: textSec,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (valueText != null)
@@ -532,7 +591,7 @@ class _IosSettingRow extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 4),
                   child: Text(
                     valueText!,
-                    style: TextStyle(fontSize: 14, color: textSec),
+                    style: TextStyle(fontSize: 13.5, color: textSec),
                   ),
                 ),
               if (trailing != null) trailing!,

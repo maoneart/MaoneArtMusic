@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.26+27 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.28+29 - 6 Desember 2026)
+- **Visual Parity Penuh (`Player.png`, `Video.png`, `Koleksi.png`, `Pengaturan.png`)**: Menyelaraskan seluruh 5 layar utama dengan desain referensi di `/sdcard/Download/Music/`, termasuk `MaoneArtTopHeader`, 3 Summary Cards di `Koleksi`, pill ber-ikon ungu-pink di `Video Stream`, baris ikon + progress bar cache di `Pengaturan`, dan layout `Player.png` pada pemutar penuh.
+
+### (v1.0.26+27 - 6 Desember 2026)
 - **Home Apple Music Match (`Contoh.png`) + Aset Kustom**: Mengubah `HomeScreen` sesuai contoh desain (header logo note `logo_note.png` + `Music`, tombol lonceng & profil, carousel banner promo `iklan_1.png`–`iklan_3.png` dengan dot indicator, Live Stream 24/7 card persegi, pill kategori aksen `#FA243C`, dan icon launcher baru `Icon.png` di seluruh mipmap Android).
 
 ### (v1.0.23+24 - 6 Desember 2026)

@@ -8,7 +8,10 @@ import '../widgets/glass_container.dart';
 import '../widgets/glass_modal.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/playlist_picker_modal.dart';
+import '../widgets/maoneart_top_header.dart';
 import 'playlist_detail_screen.dart';
+import 'search_screen.dart';
+import 'player_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({Key? key}) : super(key: key);
@@ -167,61 +170,144 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
     return Scaffold(
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header iOS Large Title + Create Button
+            if (!isLandscape) const MaoneArtTopHeader(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 4, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     "Koleksi",
                     style: TextStyle(
-                      fontSize: 30,
+                      fontSize: isLandscape ? 24 : 28,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.7,
                       color: MaoneArtTheme.textPrimary(context),
                     ),
                   ),
-                  IconButton(
-                    icon: Icon(Icons.add_circle_outline_rounded, color: MaoneArtTheme.accent(context), size: 26),
-                    tooltip: "Buat Playlist Baru",
-                    onPressed: _showCreatePlaylistDialog,
+                  Text(
+                    "Semua musik favoritmu dalam satu tempat",
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: MaoneArtTheme.textSecondary(context),
+                    ),
                   ),
                 ],
               ),
             ),
 
-            // iOS Segmented Pill TabBar
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: MaoneArtTheme.subtleFill(context),
-                borderRadius: BorderRadius.circular(12),
+            // 3 Summary Cards persis Koleksi.png
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AnimatedBuilder(
+                animation: _tabController,
+                builder: (context, _) {
+                  final idx = _tabController.index;
+                  return Row(
+                    children: [
+                      _buildKoleksiSummaryCard(
+                        title: "Favorit",
+                        countText: "${libraryState.favorites.length} Lagu",
+                        icon: Icons.favorite_rounded,
+                        iconColor: const Color(0xFFEC4899),
+                        colors: const [Color(0xFF6B133C), Color(0xFF230A18)],
+                        selected: idx == 0,
+                        onTap: () => _tabController.animateTo(0),
+                      ),
+                      const SizedBox(width: 10),
+                      _buildKoleksiSummaryCard(
+                        title: "Playlist",
+                        countText: "${libraryState.playlists.length} Playlist",
+                        icon: Icons.queue_music_rounded,
+                        iconColor: Colors.white,
+                        colors: const [Color(0xFF581C87), Color(0xFF230F3A)],
+                        selected: idx == 1,
+                        onTap: () => _tabController.animateTo(1),
+                      ),
+                      const SizedBox(width: 10),
+                      _buildKoleksiSummaryCard(
+                        title: "Offline",
+                        countText: "${libraryState.offlineSongs.length} Lagu",
+                        icon: Icons.download_rounded,
+                        iconColor: Colors.white,
+                        colors: const [Color(0xFF1E3A8A), Color(0xFF0F172A)],
+                        selected: idx == 2,
+                        onTap: () => _tabController.animateTo(2),
+                      ),
+                    ],
+                  );
+                },
               ),
-              child: TabBar(
-                controller: _tabController,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: MaoneArtTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.08 : 0.3),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+            ),
+
+            // Baris Daftar Lagu + Search + Add Playlist + Putar Semua
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AnimatedBuilder(
+                      animation: _tabController,
+                      builder: (_, __) {
+                        final labels = ["Daftar Lagu", "Daftar Playlist", "Lagu Offline"];
+                        return Text(
+                          labels[_tabController.index],
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: MaoneArtTheme.textPrimary(context),
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ),
-                labelColor: MaoneArtTheme.textPrimary(context),
-                unselectedLabelColor: MaoneArtTheme.textSecondary(context),
-                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                tabs: const [
-                  Tab(height: 34, text: "Favorit"),
-                  Tab(height: 34, text: "Playlist"),
-                  Tab(height: 34, text: "Offline"),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.search_rounded, color: MaoneArtTheme.textPrimary(context), size: 22),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SearchScreen()),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.playlist_add_rounded, color: MaoneArtTheme.textPrimary(context), size: 22),
+                    tooltip: "Buat Playlist Baru",
+                    onPressed: _showCreatePlaylistDialog,
+                  ),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: () {
+                      final list = _tabController.index == 2
+                          ? libraryState.offlineSongs
+                          : libraryState.favorites;
+                      if (list.isNotEmpty) {
+                        ref.read(playerProvider).playSong(list.first, newQueue: list, index: 0);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PlayerScreen()),
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFF9333EA)]),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.play_arrow_rounded, color: Colors.white, size: 17),
+                          SizedBox(width: 4),
+                          Text(
+                            "Putar Semua",
+                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -466,6 +552,65 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKoleksiSummaryCard({
+    required String title,
+    required String countText,
+    required IconData icon,
+    required Color iconColor,
+    required List<Color> colors,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              colors: colors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(
+              color: selected ? Colors.white.withOpacity(0.55) : Colors.white.withOpacity(0.12),
+              width: selected ? 1.5 : 0.8,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: iconColor, size: 22),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                countText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withOpacity(0.75),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

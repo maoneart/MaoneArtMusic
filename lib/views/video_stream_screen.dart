@@ -126,56 +126,6 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     }
   }
 
-  String _buildEmbedHtml(String videoId) {
-    return '''
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-    #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
-  </style>
-</head>
-<body>
-  <div id="player"></div>
-  <script src="https://www.youtube.com/iframe_api"></script>
-  <script>
-    var ytPlayer;
-    function onYouTubeIframeAPIReady() {
-      ytPlayer = new YT.Player('player', {
-        videoId: '$videoId',
-        playerVars: {
-          autoplay: 1,
-          playsinline: 1,
-          controls: 1,
-          fs: 0,
-          rel: 0,
-          modestbranding: 1,
-          vq: 'hd1080',
-          origin: 'https://www.youtube.com'
-        },
-        events: {
-          onReady: function(e) {
-            try { e.target.setPlaybackQuality('hd1080'); } catch (_) {}
-            try { e.target.playVideo(); } catch (_) {}
-            if (window.YtBridge) YtBridge.postMessage('ready');
-          },
-          onStateChange: function(e) {
-            if (e.data === 0 && window.YtBridge) YtBridge.postMessage('ended');
-          },
-          onError: function(e) {
-            if (window.YtBridge) YtBridge.postMessage('error:' + e.data);
-          }
-        }
-      });
-    }
-  </script>
-</body>
-</html>
-''';
-  }
-
   Future<void> _playVideo(VideoStreamItem item) async {
     final bgMusic = ref.read(playerProvider);
     if (bgMusic.isPlaying) {
@@ -187,30 +137,19 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     final webCtrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
-      ..addJavaScriptChannel(
-        'YtBridge',
-        onMessageReceived: (JavaScriptMessage msg) {
-          if (!mounted) return;
-          final m = msg.message;
-          if (m == 'ready') {
-            setState(() => _embedLoading = false);
-            _setKeepScreenOn(true);
-          } else if (m == 'ended') {
-            _playNextVideo();
-          } else if (m.startsWith('error:')) {
-            _playNativeFallback(item);
-          }
-        },
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {
             if (mounted && _embedLoading) {
               setState(() => _embedLoading = false);
+              _setKeepScreenOn(true);
             }
           },
-          onWebResourceError: (_) {
-            if (mounted && _useEmbedPlayer) {
+          onWebResourceError: (err) {
+            if (mounted && _useEmbedPlayer && err.isForMainFrame == true) {
               _playNativeFallback(item);
             }
           },
@@ -228,9 +167,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       _streamError = null;
     });
 
-    await webCtrl.loadHtmlString(
-      _buildEmbedHtml(item.id),
-      baseUrl: 'https://www.youtube.com',
+    await webCtrl.loadRequest(
+      Uri.parse(
+        'https://www.youtube.com/embed/${item.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1',
+      ),
+      headers: const {'Referer': 'https://www.youtube.com/'},
     );
   }
 
@@ -1004,6 +945,26 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
               Positioned.fill(child: WebViewWidget(controller: _webController!)),
               if (_embedLoading)
                 const Center(child: CircularProgressIndicator(color: Colors.white)),
+              if (_activeVideo != null)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Material(
+                    color: Colors.black.withOpacity(0.6),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _playNativeFallback(_activeVideo!),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Text(
+                          "Mode Cepat 360p",
+                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 8,
                 right: 8,

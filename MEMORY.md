@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.46+47 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.47+48 - 6 Desember 2026)
+- **Fix Video Embed Playback (`loadRequest` + `Referer`) & Direct 360p Fallback**:
+  - Mengganti `loadHtmlString` (`iframe_api`) menjadi `webCtrl.loadRequest(Uri.parse('https://www.youtube.com/embed/...'), headers: {'Referer': 'https://www.youtube.com/'})` agar tidak diblokir WebView Android, plus tombol cepat **"Mode Cepat 360p"** dan menghapus `_LocalVideoProxy` pada fallback native agar stream langsung jalan stabil.
+
+### (v1.0.46+47 - 6 Desember 2026)
 - **Sinkronisasi Header White Mode (`MaoneArtTopHeader`)**: Menyesuaikan `bg_header.png` pada Mode Terang (White Mode) dengan opacity 0.22 + gradasi lavender/pink pastel (`#F3E8FF` → `#FDF2F8` → `#FFFFFF`), serta warna teks `"MaoneArt"`, ikon lonceng, dan avatar gelap (`#1A102B`) agar kontras tajam & selaras dengan tema terang.
 
 ### (v1.0.45+46 - 6 Desember 2026)

@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.21+22 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.23+24 - 6 Desember 2026)
+- **Video HD Quality Selector (360p / 480p / 720p / 1080p) & Double-Tap Skip**: `YoutubeVideoService` kini mengambil stream adaptif `videoOnly` + `audioOnly` AAC untuk resolusi HD hingga 1080p (sinkronisasi `VideoPlayerController` + `AudioPlayer` lokal dengan auto-resync watchdog), serta tombol pemilih kualitas `720p ▾` dan double-tap/tombol skip `-10s`/`+10s` di inline & fullscreen player.
+
+### (v1.0.21+22 - 6 Desember 2026)
 - **Spotify-Style Search History (`SearchScreen`)**: Menambahkan riwayat pencarian persisten (`SharedPreferences`), tampil otomatis saat kotak pencarian kosong dengan judul **"Pencarian Terakhir"**, ikon jam, tap untuk cari ulang, tombol **X** per item, dan **"Hapus Semua"**.
 - **Video Search Terbaru → Terlama**: Menggunakan `SortFilters.uploadDate` + sort descending tanggal upload di `YoutubeVideoService`.
 

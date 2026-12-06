@@ -20,16 +20,41 @@ class VideoStreamItem {
   });
 }
 
-class ResolvedVideoStream {
+class VideoQualityOption {
+  final String label; // e.g. "1080p", "720p", "480p", "360p"
+  final int height;
   final Uri url;
-  final Map<String, String> headers;
-  final String qualityLabel;
+  final bool isMuxed;
 
-  const ResolvedVideoStream({
+  const VideoQualityOption({
+    required this.label,
+    required this.height,
     required this.url,
-    required this.headers,
-    required this.qualityLabel,
+    required this.isMuxed,
   });
+}
+
+class VideoStreamBundle {
+  final List<VideoQualityOption> options;
+  final Uri? audioUrl;
+  final Map<String, String> headers;
+
+  const VideoStreamBundle({
+    required this.options,
+    required this.audioUrl,
+    required this.headers,
+  });
+
+  VideoQualityOption get defaultOption {
+    // Prefer 720p if available, otherwise highest <= 720p, otherwise first
+    for (final opt in options) {
+      if (opt.height == 720) return opt;
+    }
+    for (final opt in options) {
+      if (opt.height <= 720) return opt;
+    }
+    return options.first;
+  }
 }
 
 class YoutubeVideoService {
@@ -38,7 +63,7 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Tokenless clients supporting muxed MP4 video+audio streams
+  // Tokenless clients supporting both muxed & adaptive DASH streams
   static const List<YoutubeApiClient> _videoClients = [
     YoutubeApiClient.android,
     YoutubeApiClient.visionOs,
@@ -66,7 +91,6 @@ class YoutubeVideoService {
         );
       }).toList();
 
-      // Sort strictly newest first, oldest below
       items.sort((a, b) {
         final da = a.uploadDate ?? DateTime.fromMillisecondsSinceEpoch(0);
         final db = b.uploadDate ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -79,7 +103,7 @@ class YoutubeVideoService {
     }
   }
 
-  Future<ResolvedVideoStream?> resolveMuxedStream(String videoId) async {
+  Future<VideoStreamBundle?> resolveStreamBundle(String videoId) async {
     for (final client in _videoClients) {
       try {
         final manifest = await _yt.videos.streams
@@ -90,16 +114,6 @@ class YoutubeVideoService {
             )
             .timeout(const Duration(seconds: 10));
 
-        final muxed = manifest.muxed.toList();
-        if (muxed.isEmpty) continue;
-
-        // Prefer MP4 muxed stream up to 720p for smooth mobile ExoPlayer playback
-        muxed.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-        final chosen = muxed.firstWhere(
-          (s) => s.container.name.toLowerCase() == 'mp4' && s.videoResolution.height <= 720,
-          orElse: () => muxed.first,
-        );
-
         final ua = client.payload['context']?['client']?['userAgent'];
         final headers = <String, String>{
           if (ua is String) 'User-Agent': ua,
@@ -108,10 +122,65 @@ class YoutubeVideoService {
           for (final entry in client.headers.entries) entry.key: '${entry.value}',
         };
 
-        return ResolvedVideoStream(
-          url: chosen.url,
+        // Pick best compatible AAC/M4A audio for adaptive HD streams
+        Uri? audioUrl;
+        final audios = manifest.audioOnly.toList();
+        if (audios.isNotEmpty) {
+          audios.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+          final aac = audios.firstWhere(
+            (a) => a.audioCodec.toLowerCase().contains('mp4a') || a.container.name.toLowerCase() == 'mp4',
+            orElse: () => audios.first,
+          );
+          audioUrl = aac.url;
+        }
+
+        final Map<int, VideoQualityOption> byHeight = {};
+
+        // 1. Add adaptive videoOnly streams (480p, 720p, 1080p) if audio is available
+        if (audioUrl != null) {
+          final vOnly = manifest.videoOnly.toList();
+          // Prefer MP4 (H.264) for maximum Android hardware decoder compatibility
+          vOnly.sort((a, b) {
+            final aMp4 = a.container.name.toLowerCase() == 'mp4' ? 1 : 0;
+            final bMp4 = b.container.name.toLowerCase() == 'mp4' ? 1 : 0;
+            if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
+            return b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond);
+          });
+          for (final v in vOnly) {
+            final h = v.videoResolution.height;
+            if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
+              byHeight[h] = VideoQualityOption(
+                label: '${h}p',
+                height: h,
+                url: v.url,
+                isMuxed: false,
+              );
+            }
+          }
+        }
+
+        // 2. Always include muxed 360p fallback
+        for (final m in manifest.muxed) {
+          final h = m.videoResolution.height;
+          if (!byHeight.containsKey(h)) {
+            byHeight[h] = VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: m.url,
+              isMuxed: true,
+            );
+          }
+        }
+
+        if (byHeight.isEmpty) continue;
+
+        final options = byHeight.values.toList()
+          ..sort((a, b) => b.height.compareTo(a.height));
+
+        return VideoStreamBundle(
+          options: options,
+          audioUrl: audioUrl,
           headers: headers,
-          qualityLabel: chosen.qualityLabel,
         );
       } catch (e) {
         print('YoutubeVideoService resolve error (${client.toString()}): $e');

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 import '../providers/player_provider.dart';
 import '../services/youtube_video_service.dart';
@@ -21,8 +23,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
   String _selectedChip = 'Musik Video';
 
   VideoPlayerController? _controller;
+  AudioPlayer? _audioPlayer;
+  Timer? _syncTimer;
+
   VideoStreamItem? _activeVideo;
-  String? _activeQuality;
+  VideoStreamBundle? _activeBundle;
+  VideoQualityOption? _selectedQuality;
+
   bool _isResolvingStream = false;
   String? _streamError;
   String? _seekOverlayText;
@@ -44,16 +51,26 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
   @override
   void dispose() {
     _searchController.dispose();
-    _disposeController();
+    _disposePlayers();
     super.dispose();
   }
 
-  void _disposeController() {
-    final old = _controller;
+  void _disposePlayers() {
+    _syncTimer?.cancel();
+    _syncTimer = null;
+
+    final oldV = _controller;
     _controller = null;
-    if (old != null) {
-      old.pause();
-      old.dispose();
+    if (oldV != null) {
+      oldV.pause();
+      oldV.dispose();
+    }
+
+    final oldA = _audioPlayer;
+    _audioPlayer = null;
+    if (oldA != null) {
+      oldA.stop();
+      oldA.dispose();
     }
   }
 
@@ -69,24 +86,24 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
   }
 
   Future<void> _playVideo(VideoStreamItem item) async {
-    // Pause background music if playing so audio doesn't overlap
-    final audioPlayer = ref.read(playerProvider);
-    if (audioPlayer.isPlaying) {
-      audioPlayer.togglePlayPause();
+    final bgMusic = ref.read(playerProvider);
+    if (bgMusic.isPlaying) {
+      bgMusic.togglePlayPause();
     }
 
-    _disposeController();
+    _disposePlayers();
     setState(() {
       _activeVideo = item;
-      _activeQuality = null;
+      _activeBundle = null;
+      _selectedQuality = null;
       _isResolvingStream = true;
       _streamError = null;
     });
 
-    final resolved = await YoutubeVideoService.instance.resolveMuxedStream(item.id);
+    final bundle = await YoutubeVideoService.instance.resolveStreamBundle(item.id);
     if (!mounted) return;
 
-    if (resolved == null) {
+    if (bundle == null || bundle.options.isEmpty) {
       setState(() {
         _isResolvingStream = false;
         _streamError = 'Stream video tidak tersedia, coba video lain.';
@@ -94,32 +111,100 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
       return;
     }
 
+    _activeBundle = bundle;
+    await _startWithQuality(bundle.defaultOption, startAt: Duration.zero);
+  }
+
+  Future<void> _startWithQuality(VideoQualityOption option, {Duration startAt = Duration.zero}) async {
+    final bundle = _activeBundle;
+    if (bundle == null) return;
+
+    _disposePlayers();
+    setState(() {
+      _selectedQuality = option;
+      _isResolvingStream = true;
+      _streamError = null;
+    });
+
     try {
-      final ctrl = VideoPlayerController.networkUrl(
-        resolved.url,
-        httpHeaders: resolved.headers,
+      final vCtrl = VideoPlayerController.networkUrl(
+        option.url,
+        httpHeaders: bundle.headers,
       );
-      await ctrl.initialize();
+      await vCtrl.initialize();
+
+      AudioPlayer? aPlayer;
+      if (!option.isMuxed && bundle.audioUrl != null) {
+        aPlayer = AudioPlayer();
+        await aPlayer.setAudioSource(
+          AudioSource.uri(bundle.audioUrl!, headers: bundle.headers),
+        );
+        await vCtrl.setVolume(0.0);
+      } else {
+        await vCtrl.setVolume(1.0);
+      }
+
       if (!mounted) {
-        ctrl.dispose();
+        vCtrl.dispose();
+        aPlayer?.dispose();
         return;
       }
-      ctrl.addListener(() {
+
+      if (startAt > Duration.zero && startAt < vCtrl.value.duration) {
+        await vCtrl.seekTo(startAt);
+        if (aPlayer != null) await aPlayer.seek(startAt);
+      }
+
+      vCtrl.addListener(() {
         if (mounted) setState(() {});
       });
-      await ctrl.play();
+
+      await vCtrl.play();
+      if (aPlayer != null) {
+        aPlayer.play();
+        _startAudioSyncWatchdog(vCtrl, aPlayer);
+      }
+
       setState(() {
-        _controller = ctrl;
-        _activeQuality = resolved.qualityLabel;
+        _controller = vCtrl;
+        _audioPlayer = aPlayer;
         _isResolvingStream = false;
       });
     } catch (e) {
       if (mounted) {
         setState(() {
           _isResolvingStream = false;
-          _streamError = 'Gagal memuat video player.';
+          _streamError = 'Gagal memuat kualitas ${option.label}.';
         });
       }
+    }
+  }
+
+  void _startAudioSyncWatchdog(VideoPlayerController vCtrl, AudioPlayer aPlayer) {
+    _syncTimer?.cancel();
+    _syncTimer = Timer.periodic(const Duration(milliseconds: 800), (_) {
+      if (!mounted || !vCtrl.value.isInitialized) return;
+      if (vCtrl.value.isPlaying && !aPlayer.playing) {
+        aPlayer.play();
+      } else if (!vCtrl.value.isPlaying && aPlayer.playing) {
+        aPlayer.pause();
+      }
+      final diff = (vCtrl.value.position - aPlayer.position).inMilliseconds.abs();
+      if (diff > 450) {
+        aPlayer.seek(vCtrl.value.position);
+      }
+    });
+  }
+
+  void _togglePlayPause() {
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+    if (ctrl.value.isPlaying) {
+      ctrl.pause();
+      _audioPlayer?.pause();
+    } else {
+      ctrl.play();
+      _audioPlayer?.play();
     }
   }
 
@@ -132,6 +217,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     if (target < Duration.zero) target = Duration.zero;
     if (target > dur) target = dur;
     ctrl.seekTo(target);
+    _audioPlayer?.seek(target);
     setState(() {
       _seekOverlayText = seconds < 0 ? '« ${seconds.abs()}s' : '+${seconds}s »';
     });
@@ -148,6 +234,69 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     }
   }
 
+  void _showQualityPicker(BuildContext ctx) {
+    final bundle = _activeBundle;
+    if (bundle == null || bundle.options.isEmpty) return;
+
+    showModalBottomSheet(
+      context: ctx,
+      backgroundColor: MaoneArtTheme.cardBg(ctx),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Pilih Kualitas Video",
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: MaoneArtTheme.textPrimary(ctx),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...bundle.options.map((opt) {
+                  final isSel = _selectedQuality?.label == opt.label;
+                  final accent = MaoneArtTheme.accent(ctx);
+                  return ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    tileColor: isSel ? accent.withOpacity(0.12) : null,
+                    leading: Icon(
+                      opt.height >= 720 ? Icons.hd_rounded : Icons.sd_rounded,
+                      color: isSel ? accent : MaoneArtTheme.textSecondary(ctx),
+                    ),
+                    title: Text(
+                      "${opt.label}${opt.height >= 720 ? ' HD' : ''}",
+                      style: TextStyle(
+                        fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                        color: isSel ? accent : MaoneArtTheme.textPrimary(ctx),
+                      ),
+                    ),
+                    trailing: isSel ? Icon(Icons.check_rounded, color: accent) : null,
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      if (!isSel) {
+                        final pos = _controller?.value.position ?? Duration.zero;
+                        _startWithQuality(opt, startAt: pos);
+                      }
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _openFullscreen() {
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
@@ -155,7 +304,10 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
       MaterialPageRoute(
         builder: (_) => _FullscreenVideoPlayer(
           controller: ctrl,
+          audioPlayer: _audioPlayer,
           title: _activeVideo?.title ?? 'Video Stream',
+          qualityLabel: _selectedQuality?.label ?? '',
+          onQualityTap: () => _showQualityPicker(context),
         ),
       ),
     );
@@ -202,7 +354,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                                 visualDensity: VisualDensity.compact,
                                 icon: Icon(Icons.close_rounded, color: MaoneArtTheme.textSecondary(context)),
                                 onPressed: () {
-                                  _disposeController();
+                                  _disposePlayers();
                                   setState(() {
                                     _activeVideo = null;
                                     _streamError = null;
@@ -280,7 +432,6 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // iOS Large Title Header
                   Padding(
                     padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 14, 16, 6),
                     child: Row(
@@ -300,7 +451,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                             ),
                             if (!isLandscape)
                               Text(
-                                "Tonton YouTube bebas iklan langsung",
+                                "Tonton YouTube bebas iklan hingga 1080p",
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: MaoneArtTheme.textSecondary(context),
@@ -313,7 +464,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                             icon: Icon(Icons.close_rounded, color: MaoneArtTheme.textSecondary(context)),
                             tooltip: "Tutup Pemutar",
                             onPressed: () {
-                              _disposeController();
+                              _disposePlayers();
                               setState(() {
                                 _activeVideo = null;
                                 _streamError = null;
@@ -324,7 +475,6 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                     ),
                   ),
 
-                  // iOS Search Pill
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: Container(
@@ -382,10 +532,8 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                     ),
                   ),
 
-                  // Active Inline Video Player Card
                   if (_activeVideo != null) _buildInlinePlayer(context, accent),
 
-                  // Category Pills
                   SizedBox(
                     height: 42,
                     child: ListView(
@@ -421,7 +569,6 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                     ),
                   ),
 
-                  // Video List
                   Expanded(
                     child: _buildVideoListView(context, accent, bottomPad),
                   ),
@@ -579,9 +726,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                       behavior: HitTestBehavior.opaque,
                       onTapDown: (d) => _lastTapPos = d.localPosition,
                       onDoubleTapDown: (d) => _lastTapPos = d.localPosition,
-                      onTap: () {
-                        ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                      },
+                      onTap: _togglePlayPause,
                       onDoubleTap: () {
                         final w = constraints.maxWidth;
                         final dx = _lastTapPos?.dx ?? (w / 2);
@@ -590,7 +735,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                         } else if (dx > w * 0.6) {
                           _seekRelative(10);
                         } else {
-                          ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
+                          _togglePlayPause();
                         }
                       },
                       child: VideoPlayer(ctrl),
@@ -648,13 +793,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                           color: Colors.white,
                           size: 24,
                         ),
-                        onPressed: () {
-                          if (ctrl.value.isPlaying) {
-                            ctrl.pause();
-                          } else {
-                            ctrl.play();
-                          }
-                        },
+                        onPressed: _togglePlayPause,
                       ),
                       IconButton(
                         constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
@@ -674,10 +813,20 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      if (_activeQuality != null)
-                        Text(
-                          _activeQuality!,
-                          style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600),
+                      if (_selectedQuality != null)
+                        GestureDetector(
+                          onTap: () => _showQualityPicker(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              "${_selectedQuality!.label} ▾",
+                              style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ),
                       IconButton(
                         constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
@@ -705,9 +854,18 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
 
 class _FullscreenVideoPlayer extends StatefulWidget {
   final VideoPlayerController controller;
+  final AudioPlayer? audioPlayer;
   final String title;
+  final String qualityLabel;
+  final VoidCallback onQualityTap;
 
-  const _FullscreenVideoPlayer({required this.controller, required this.title});
+  const _FullscreenVideoPlayer({
+    required this.controller,
+    required this.audioPlayer,
+    required this.title,
+    required this.qualityLabel,
+    required this.onQualityTap,
+  });
 
   @override
   State<_FullscreenVideoPlayer> createState() => _FullscreenVideoPlayerState();
@@ -739,12 +897,26 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
     super.dispose();
   }
 
+  void _togglePlay() {
+    final ctrl = widget.controller;
+    setState(() {
+      if (ctrl.value.isPlaying) {
+        ctrl.pause();
+        widget.audioPlayer?.pause();
+      } else {
+        ctrl.play();
+        widget.audioPlayer?.play();
+      }
+    });
+  }
+
   void _seekRel(int seconds) {
     final ctrl = widget.controller;
     var target = ctrl.value.position + Duration(seconds: seconds);
     if (target < Duration.zero) target = Duration.zero;
     if (target > ctrl.value.duration) target = ctrl.value.duration;
     ctrl.seekTo(target);
+    widget.audioPlayer?.seek(target);
     setState(() {
       _seekOverlay = seconds < 0 ? '« ${seconds.abs()}s' : '+${seconds}s »';
     });
@@ -768,11 +940,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (d) => _tapPos = d.localPosition,
                   onDoubleTapDown: (d) => _tapPos = d.localPosition,
-                  onTap: () {
-                    setState(() {
-                      ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                    });
-                  },
+                  onTap: _togglePlay,
                   onDoubleTap: () {
                     final w = constraints.maxWidth;
                     final dx = _tapPos?.dx ?? (w / 2);
@@ -781,9 +949,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                     } else if (dx > w * 0.6) {
                       _seekRel(10);
                     } else {
-                      setState(() {
-                        ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                      });
+                      _togglePlay();
                     }
                   },
                   child: Center(
@@ -824,6 +990,24 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                           style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
                       ),
+                      if (widget.qualityLabel.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            widget.onQualityTap();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              "${widget.qualityLabel} ▾",
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -843,11 +1027,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                           color: Colors.white,
                           size: 30,
                         ),
-                        onPressed: () {
-                          setState(() {
-                            ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                          });
-                        },
+                        onPressed: _togglePlay,
                       ),
                       IconButton(
                         icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 26),

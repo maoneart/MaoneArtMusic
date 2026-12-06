@@ -13,6 +13,7 @@ import '../models/song.dart';
 import '../models/artist.dart';
 import '../models/album.dart';
 import '../widgets/artist_bar.dart';
+import '../widgets/maoneart_top_header.dart';
 import 'artist_profile_screen.dart';
 import 'album_detail_screen.dart';
 import 'player_screen.dart';
@@ -195,23 +196,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Glass Search Bar
+            if (!isLandscape) const MaoneArtTopHeader(),
+            // iOS Search Bar
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () {
-                      FocusScope.of(context).unfocus();
-                      if (Navigator.of(context).canPop()) {
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: MaoneArtTheme.textPrimary(context)),
+                      onPressed: () {
+                        FocusScope.of(context).unfocus();
                         Navigator.of(context).pop();
-                      } else {
-                        _searchController.clear();
-                        ref.read(musicProvider).clearSearch();
-                      }
-                    },
-                  ),
+                      },
+                    ),
                   Expanded(
                     child: Container(
                       height: 44,

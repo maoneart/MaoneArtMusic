@@ -242,15 +242,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
-            bottom: isLandscape ? 85 : 145,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!isLandscape) const MaoneArtTopHeader(),
-              Text(
+        child: Column(
+          children: [
+            if (!isLandscape) const MaoneArtTopHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
+                  bottom: isLandscape ? 85 : 145,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
                 "Pengaturan",
                 style: TextStyle(
                   fontSize: 28,
@@ -477,8 +480,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               SizedBox(height: isLandscape ? 40 : 140),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

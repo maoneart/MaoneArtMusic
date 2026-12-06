@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.38+39 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.39+40 - 6 Desember 2026)
+- **Fix Video Anti-Buffering & Anti-Gagal Memuat**: Mengembalikan klien `[visionOs, android]` anti-throttle, menyimpan `muxed` MP4 sebagai jaring pengaman tanpa tertimpa HLS, dan menambahkan timeout 8 detik di `VideoPlayerController.initialize()` + `AudioPlayer.setAudioSource()` agar langsung fallback mulus tanpa buffering tanpa henti.
+- **Perkuat Pencarian Lirik Karaoke (`getSongLyrics`)**: Menambahkan normalisasi `coreTitle` + pembersihan `feat.`/`- Topic`, query LRCLIB berbasis `q=`, serta fallback ke `api.lyrics.ovh` bila LRCLIB kosong.
+
+### (v1.0.38+39 - 6 Desember 2026)
 - **Full-Bleed Header di Video & Cari**: Menyelaraskan `VideoStreamScreen` dan `SearchScreen` dengan `MaoneArtTopHeader(bottomChild: ...)` + `SafeArea(top: isLandscape)` serta menambahkan judul **"Cari"** & subtitle **"Temukan lagu, artis, dan album favoritmu"** agar seragam dengan Koleksi & Pengaturan.
 
 ### (v1.0.37+38 - 6 Desember 2026)

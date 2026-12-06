@@ -147,12 +147,12 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   Future<void> _startWithQuality(
     VideoQualityOption option, {
     Duration startAt = Duration.zero,
-    Set<String>? triedLabels,
+    Set<String>? triedKeys,
   }) async {
     final bundle = _activeBundle;
     if (bundle == null) return;
 
-    final attempted = <String>{...?triedLabels, option.label};
+    final attempted = <String>{...?triedKeys, option.uniqueKey};
     final effectiveHeaders = option.headers ?? bundle.headers;
 
     _disposePlayers();
@@ -167,46 +167,54 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
         option.url,
         httpHeaders: headersToUse,
       );
-      await vCtrl.initialize();
-
       AudioPlayer? aPlayer;
-      if (!option.isMuxed && bundle.audioUrl != null) {
-        aPlayer = AudioPlayer();
-        await aPlayer.setAudioSource(
-          AudioSource.uri(bundle.audioUrl!, headers: headersToUse),
-        );
-        await vCtrl.setVolume(0.0);
-      } else {
-        await vCtrl.setVolume(1.0);
-      }
+      try {
+        await vCtrl.initialize().timeout(const Duration(seconds: 8));
 
-      if (!mounted) {
+        if (!option.isMuxed && bundle.audioUrl != null) {
+          aPlayer = AudioPlayer();
+          await aPlayer
+              .setAudioSource(
+                AudioSource.uri(bundle.audioUrl!, headers: headersToUse),
+              )
+              .timeout(const Duration(seconds: 8));
+          await vCtrl.setVolume(0.0);
+        } else {
+          await vCtrl.setVolume(1.0);
+        }
+
+        if (!mounted) {
+          vCtrl.dispose();
+          aPlayer?.dispose();
+          return;
+        }
+
+        if (startAt > Duration.zero && startAt < vCtrl.value.duration) {
+          await vCtrl.seekTo(startAt);
+          if (aPlayer != null) await aPlayer.seek(startAt);
+        }
+
+        vCtrl.addListener(() {
+          if (mounted) setState(() {});
+        });
+
+        await vCtrl.play().timeout(const Duration(seconds: 5));
+        _setKeepScreenOn(true);
+        if (aPlayer != null) {
+          aPlayer.play();
+          _startAudioSyncWatchdog(vCtrl, aPlayer);
+        }
+
+        setState(() {
+          _controller = vCtrl;
+          _audioPlayer = aPlayer;
+          _isResolvingStream = false;
+        });
+      } catch (e) {
         vCtrl.dispose();
         aPlayer?.dispose();
-        return;
+        rethrow;
       }
-
-      if (startAt > Duration.zero && startAt < vCtrl.value.duration) {
-        await vCtrl.seekTo(startAt);
-        if (aPlayer != null) await aPlayer.seek(startAt);
-      }
-
-      vCtrl.addListener(() {
-        if (mounted) setState(() {});
-      });
-
-      await vCtrl.play();
-      _setKeepScreenOn(true);
-      if (aPlayer != null) {
-        aPlayer.play();
-        _startAudioSyncWatchdog(vCtrl, aPlayer);
-      }
-
-      setState(() {
-        _controller = vCtrl;
-        _audioPlayer = aPlayer;
-        _isResolvingStream = false;
-      });
     }
 
     try {
@@ -220,13 +228,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
         } catch (_) {}
       }
 
-      // Auto-fallback to another untried quality (preferring muxed, never looping)
+      // Auto-fallback to another untried quality/source (preferring muxed, never looping)
       final fallbacks = bundle.options
-          .where((o) => !attempted.contains(o.label))
+          .where((o) => !attempted.contains(o.uniqueKey))
           .toList();
       if (fallbacks.isNotEmpty) {
         final nextOpt = fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
-        await _startWithQuality(nextOpt, startAt: startAt, triedLabels: attempted);
+        await _startWithQuality(nextOpt, startAt: startAt, triedKeys: attempted);
         return;
       }
       if (mounted) {

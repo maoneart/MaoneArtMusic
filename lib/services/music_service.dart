@@ -918,7 +918,13 @@ class MusicService {
   /// Fetch lyrics from LRCLIB API with multi-tier cascade fallback and duration matching
   Future<String?> getSongLyrics(String title, String artist, {int? durationSeconds}) async {
     final cleanTitle = formatSongTitle(title);
-    final cleanArtist = artist.replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '').trim();
+    final cleanArtist = artist
+        .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '')
+        .replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s*(feat\.?|ft\.?|featuring)\s+.*$', caseSensitive: false), '')
+        .trim();
+    final coreTitle = normalizeCoreTitle(cleanTitle, cleanArtist);
+    final queryTitle = coreTitle.isNotEmpty ? coreTitle : cleanTitle;
 
     // 1. Exact LRCLIB match with duration filter
     try {
@@ -982,24 +988,42 @@ class MusicService {
       }
     } catch (_) {}
 
-    // 4. LRCLIB title only search
-    try {
-      final titleUri = Uri.parse(
-        'https://lrclib.net/api/search?track_name=${Uri.encodeComponent(cleanTitle)}',
-      );
-      final res = await http.get(titleUri).timeout(const Duration(seconds: 4));
-      if (res.statusCode == 200) {
-        final data = json.decode(res.body);
-        if (data is List && data.isNotEmpty) {
-          for (final item in data) {
-            final synced = item['syncedLyrics'];
-            if (synced != null && synced.toString().isNotEmpty) return synced;
+    // 4. LRCLIB title only search (with normalized core title fallback)
+    for (final t in {cleanTitle, queryTitle}) {
+      if (t.isEmpty) continue;
+      try {
+        final titleUri = Uri.parse(
+          'https://lrclib.net/api/search?q=${Uri.encodeComponent(t)}',
+        );
+        final res = await http.get(titleUri).timeout(const Duration(seconds: 4));
+        if (res.statusCode == 200) {
+          final data = json.decode(res.body);
+          if (data is List && data.isNotEmpty) {
+            for (final item in data) {
+              final synced = item['syncedLyrics'];
+              if (synced != null && synced.toString().isNotEmpty) return synced;
+            }
+            final plain = data[0]['plainLyrics'];
+            if (plain != null && plain.toString().isNotEmpty) return plain;
           }
-          final plain = data[0]['plainLyrics'];
-          if (plain != null && plain.toString().isNotEmpty) return plain;
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
+
+    // 5. Fallback to Lyrics.ovh plain lyrics if LRCLIB has no entry
+    if (cleanArtist.isNotEmpty && queryTitle.isNotEmpty) {
+      try {
+        final ovhUri = Uri.parse(
+          'https://api.lyrics.ovh/v1/${Uri.encodeComponent(cleanArtist)}/${Uri.encodeComponent(queryTitle)}',
+        );
+        final res = await http.get(ovhUri).timeout(const Duration(seconds: 4));
+        if (res.statusCode == 200) {
+          final data = json.decode(res.body);
+          final lyrics = data['lyrics']?.toString().trim();
+          if (lyrics != null && lyrics.isNotEmpty) return lyrics;
+        }
+      } catch (_) {}
+    }
 
     return null;
   }

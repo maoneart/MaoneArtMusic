@@ -27,6 +27,7 @@ class VideoQualityOption {
   final Uri url;
   final bool isMuxed;
   final Map<String, String>? headers;
+  final String sourceTag;
 
   const VideoQualityOption({
     required this.label,
@@ -34,7 +35,10 @@ class VideoQualityOption {
     required this.url,
     required this.isMuxed,
     this.headers,
+    this.sourceTag = 'mp4',
   });
+
+  String get uniqueKey => '${label}_${sourceTag}_${isMuxed ? "mux" : "dash"}';
 }
 
 class VideoStreamBundle {
@@ -66,11 +70,10 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Clients supporting direct MP4 (H.264 avc1) + AAC audio & HLS fallback
+  // Tokenless anti-throttle clients (visionOs first, same as locked audio engine)
   static const List<YoutubeApiClient> _videoClients = [
-    YoutubeApiClient.android,
-    YoutubeApiClient.tv,
     YoutubeApiClient.visionOs,
+    YoutubeApiClient.android,
   ];
 
   Future<bool> _probeUrl(Uri url, Map<String, String> headers) async {
@@ -160,14 +163,35 @@ class YoutubeVideoService {
           audioUrl = aac.url;
         }
 
-        final Map<int, VideoQualityOption> byHeight = {};
+        final List<VideoQualityOption> rawOptions = [];
+        final Set<String> seenKeys = {};
 
-        // 1. Highest priority: Adaptive videoOnly H.264 (avc1) MP4 + verified AAC audioOnly (reliable 480p/720p/1080p on Android ExoPlayer)
+        void addOpt(VideoQualityOption opt) {
+          if (seenKeys.add(opt.uniqueKey)) {
+            rawOptions.add(opt);
+          }
+        }
+
+        // 1. Reliable single-URL muxed MP4 streams (360p/720p) - fastest startup & zero desync
+        for (final m in manifest.muxed) {
+          final h = m.videoResolution.height;
+          if (h >= 240 && h <= 1080) {
+            addOpt(VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: m.url,
+              isMuxed: true,
+              headers: headers,
+              sourceTag: 'muxed',
+            ));
+          }
+        }
+
+        // 2. Adaptive videoOnly H.264 (avc1) MP4 + AAC audioOnly (480p/720p/1080p)
         if (audioUrl != null) {
           final vOnly = manifest.videoOnly
               .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
               .toList();
-          // Prefer H.264 (avc1) + MP4 for universal Android hardware decoder compatibility
           vOnly.sort((a, b) {
             final aAvc = a.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
             final bAvc = b.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
@@ -179,54 +203,66 @@ class YoutubeVideoService {
           });
           for (final v in vOnly) {
             final h = v.videoResolution.height;
-            if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
-              byHeight[h] = VideoQualityOption(
+            if (h >= 360 && h <= 1080) {
+              addOpt(VideoQualityOption(
                 label: '${h}p',
                 height: h,
                 url: v.url,
                 isMuxed: false,
                 headers: headers,
-              );
+                sourceTag: 'dash',
+              ));
             }
           }
         }
 
-        // 2. Fallback: HLS streams (only muxed HLS or with verified audio)
+        // 3. HLS streams fallback (prefer muxed HLS)
         for (final hls in manifest.hls) {
           if (hls is! VideoStreamInfo) continue;
           final vHls = hls as VideoStreamInfo;
           final hasAudio = hls is AudioStreamInfo;
           if (!hasAudio && audioUrl == null) continue;
           final h = vHls.videoResolution.height;
-          if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
-            byHeight[h] = VideoQualityOption(
+          if (h >= 360 && h <= 1080) {
+            addOpt(VideoQualityOption(
               label: '${h}p',
               height: h,
               url: hls.url,
               isMuxed: hasAudio,
               headers: headers,
-            );
+              sourceTag: 'hls',
+            ));
           }
         }
 
-        // 3. Always include muxed streams (360p/720p single-URL fallback)
-        for (final m in manifest.muxed) {
-          final h = m.videoResolution.height;
-          if (!byHeight.containsKey(h)) {
-            byHeight[h] = VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: m.url,
-              isMuxed: true,
-              headers: headers,
-            );
-          }
+        if (rawOptions.isEmpty) continue;
+
+        // Sort: higher resolution first, and for equal resolution prefer muxed -> dash -> hls
+        int sourceRank(String tag) {
+          if (tag == 'muxed') return 0;
+          if (tag == 'dash') return 1;
+          return 2;
         }
 
-        if (byHeight.isEmpty) continue;
+        rawOptions.sort((a, b) {
+          final hCmp = b.height.compareTo(a.height);
+          if (hCmp != 0) return hCmp;
+          return sourceRank(a.sourceTag).compareTo(sourceRank(b.sourceTag));
+        });
 
-        final options = byHeight.values.toList()
-          ..sort((a, b) => b.height.compareTo(a.height));
+        // Keep unique labels for UI chip display while keeping muxed fallback if needed
+        final Map<String, VideoQualityOption> displayByLabel = {};
+        for (final o in rawOptions) {
+          displayByLabel.putIfAbsent(o.label, () => o);
+        }
+        // Ensure at least one muxed option exists at the end as emergency fallback
+        final muxedBackup = rawOptions.where((o) => o.isMuxed).toList();
+        final options = displayByLabel.values.toList();
+        for (final mb in muxedBackup) {
+          if (!options.any((o) => o.uniqueKey == mb.uniqueKey)) {
+            options.add(mb);
+          }
+        }
 
         final bundle = VideoStreamBundle(
           options: options,
@@ -259,6 +295,7 @@ class YoutubeVideoService {
                       url: o.url,
                       isMuxed: o.isMuxed,
                       headers: const {},
+                      sourceTag: o.sourceTag,
                     ))
                 .toList(),
             audioUrl: audioUrl,

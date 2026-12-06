@@ -7,7 +7,7 @@
 
 ## 🚀 Update Terbaru (v1.0.56+57 - 6 Desember 2026)
 - **Provider Lirik ala BetterLyrics (`KuGou` + `NetEase`)**: Menambahkan `_fetchKuGouLyrics` (`lyrics.kugou.com`) dan `_fetchNetEaseLyrics` (`music.163.com`) secara paralel bersama LRCLIB, SimpMusic API, YouTube Music InnerTube, Lyrics.ovh, dan YouTube Closed Captions.
-- **Fix Multi-Video Candidate Failover di Saklar `Lagu ⇄ Video` (`PlayerScreen`)**: Jika `song.youtubeId` berupa audio/topic track yang gagal dimuat sebagai video, otomatis mencari video musik resmi (`official video`) dan mencoba seluruh opsi kualitas hingga berhasil play.
+- **Fix Multi-Video Candidate Failover di Saklar `Lagu ⇄ Video` (`PlayerScreen`) & Auto-WebView Fallback (`VideoStreamScreen`)**: Jika `song.youtubeId` berupa audio/topic track yang gagal dimuat sebagai video, otomatis mencari video musik resmi (`official video`); serta di `VideoStreamScreen`, jika seluruh opsi `media_kit` gagal, otomatis failover ke YouTube Embed WebView.
 
 ### (v1.0.55+56 - 6 Desember 2026)
 - **Fitur Rekap Musik Nyata (`MusicRecapService` + `RecapScreen`)**:

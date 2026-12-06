@@ -42,6 +42,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   WebViewController? _webController;
   bool _useEmbedPlayer = false;
   bool _embedLoading = false;
+  bool _triedWebFallback = false;
   Timer? _syncTimer;
 
   VideoStreamItem? _activeVideo;
@@ -157,6 +158,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   Future<void> _playVideo(VideoStreamItem item) async {
+    _triedWebFallback = false;
     await _playNativeFallback(item);
   }
 
@@ -227,6 +229,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     if (!mounted) return;
 
     if (bundle == null || bundle.options.isEmpty) {
+      if (!_triedWebFallback) {
+        _triedWebFallback = true;
+        await _playWebEmbed(item);
+        return;
+      }
       setState(() {
         _isResolvingStream = false;
         _streamError = 'Stream video tidak tersedia, coba video lain.';
@@ -349,6 +356,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
             ? sameHeight.first
             : fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
         await _startWithQuality(nextOpt, startAt: startAt, triedKeys: attempted);
+        return;
+      }
+      if (_activeVideo != null && !_triedWebFallback) {
+        _triedWebFallback = true;
+        await _playWebEmbed(_activeVideo!);
         return;
       }
       if (mounted) {

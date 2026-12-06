@@ -244,41 +244,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       body: SafeArea(
         top: isLandscape,
-        child: Column(
-          children: [
-            if (!isLandscape)
-              MaoneArtTopHeader(
-                bottomChild: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Pengaturan",
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
-                          color: MaoneArtTheme.textPrimary(context),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: isLandscape ? 24 : 96),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isLandscape)
+                MaoneArtTopHeader(
+                  bottomChild: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Pengaturan",
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            color: MaoneArtTheme.textPrimary(context),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        "Atur tampilan, audio, streaming, dan penyimpanan",
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: MaoneArtTheme.textSecondary(context),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Atur tampilan, audio, streaming, dan penyimpanan",
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: MaoneArtTheme.textSecondary(context),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
-                  bottom: isLandscape ? 24 : 96,
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -516,8 +516,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

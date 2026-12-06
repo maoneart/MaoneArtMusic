@@ -7,6 +7,7 @@
 
 ## 🚀 Update Terbaru (v1.0.40+41 - 6 Desember 2026)
 - **Fallback Lirik Subtitle/CC YouTube (`getSongLyrics`)**: Menambahkan ekstraksi otomatis YouTube Closed Captions (`_yt.videos.closedCaptions`) ke format `.lrc` tersinkronisasi untuk lagu-lagu baru/official yang belum masuk ke database LRCLIB maupun Lyrics.ovh.
+- **Smooth Scroll Pengaturan**: Memasukkan `MaoneArtTopHeader` ke dalam `SingleChildScrollView` di `SettingsScreen` sehingga header ikut ter-scroll mulus tanpa garis potong di tengah layar.
 
 ### (v1.0.39+40 - 6 Desember 2026)
 - **Fix Video Anti-Buffering & Anti-Gagal Memuat**: Mengembalikan klien `[visionOs, android]` anti-throttle, menyimpan `muxed` MP4 sebagai jaring pengaman tanpa tertimpa HLS, dan menambahkan timeout 8 detik di `VideoPlayerController.initialize()` + `AudioPlayer.setAudioSource()` agar langsung fallback mulus tanpa buffering tanpa henti.

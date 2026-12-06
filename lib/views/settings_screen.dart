@@ -7,6 +7,7 @@ import '../providers/theme_provider.dart';
 import '../services/storage_service.dart';
 import '../services/youtube_audio_extractor.dart';
 import '../services/audio_cache_service.dart';
+import '../services/audio_dsp_service.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/glass_modal.dart';
@@ -247,8 +248,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             if (!isLandscape) const MaoneArtTopHeader(),
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
-                  bottom: isLandscape ? 85 : 145,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0).copyWith(
+                  bottom: isLandscape ? 24 : 96,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,10 +310,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.tune_rounded,
                     iconBgColor: const Color(0xFF34C759),
                     title: "Equalizer & Efek",
-                    subtitle: "Sesuaikan suara sesuai selera",
-                    valueText: ref.watch(playerProvider).isEqualizerEnabled
-                        ? ref.watch(playerProvider).equalizerPreset
-                        : "Mati",
+                    subtitle: "DAP Audio DSP & Equalizer 5-Band",
+                    valueText: AudioDspService.instance.enabled
+                        ? AudioDspService.instance.preset
+                        : (ref.watch(playerProvider).isEqualizerEnabled
+                            ? ref.watch(playerProvider).equalizerPreset
+                            : "Mati"),
                     showChevron: true,
                     onTap: () => showEqualizerModal(context),
                   ),
@@ -443,7 +446,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.info_outline_rounded,
                     iconBgColor: const Color(0xFF9333EA),
                     title: "Tentang Aplikasi",
-                    subtitle: "MaoneArt Music v1.0.28",
+                    subtitle: "MaoneArt Music v1.0.35",
                     showChevron: true,
                     onTap: () {
                       Navigator.of(context).push(
@@ -454,14 +457,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
 
               // App Version Footer
               Center(
                 child: Column(
                   children: [
                     Text(
-                      "MaoneArt Music v1.0.23",
+                      "MaoneArt Music v1.0.35",
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -479,7 +482,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ),
-              SizedBox(height: isLandscape ? 40 : 140),
+              SizedBox(height: isLandscape ? 12 : 24),
                   ],
                 ),
               ),

@@ -66,11 +66,11 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Tokenless clients supporting both muxed & adaptive DASH/HLS streams
+  // Clients supporting direct MP4 (H.264 avc1) + AAC audio & HLS fallback
   static const List<YoutubeApiClient> _videoClients = [
-    YoutubeApiClient.visionOs,
     YoutubeApiClient.android,
     YoutubeApiClient.tv,
+    YoutubeApiClient.visionOs,
   ];
 
   Future<bool> _probeUrl(Uri url, Map<String, String> headers) async {
@@ -162,39 +162,7 @@ class YoutubeVideoService {
 
         final Map<int, VideoQualityOption> byHeight = {};
 
-        // 1. Highest priority: HLS streams (visionOs provides 360p-1080p muxed/video streams)
-        for (final hls in manifest.hls) {
-          if (hls is! VideoStreamInfo) continue;
-          final vHls = hls as VideoStreamInfo;
-          final hasAudio = hls is AudioStreamInfo;
-          if (!hasAudio && audioUrl == null) continue;
-          final h = vHls.videoResolution.height;
-          if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
-            byHeight[h] = VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: hls.url,
-              isMuxed: hasAudio,
-              headers: headers,
-            );
-          }
-        }
-
-        // 2. Always include muxed streams (360p/720p reliable single-URL playback)
-        for (final m in manifest.muxed) {
-          final h = m.videoResolution.height;
-          if (!byHeight.containsKey(h)) {
-            byHeight[h] = VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: m.url,
-              isMuxed: true,
-              headers: headers,
-            );
-          }
-        }
-
-        // 3. Fallback: Adaptive videoOnly streams (H.264 avc1) + audioOnly
+        // 1. Highest priority: Adaptive videoOnly H.264 (avc1) MP4 + verified AAC audioOnly (reliable 480p/720p/1080p on Android ExoPlayer)
         if (audioUrl != null) {
           final vOnly = manifest.videoOnly
               .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
@@ -223,6 +191,38 @@ class YoutubeVideoService {
           }
         }
 
+        // 2. Fallback: HLS streams (only muxed HLS or with verified audio)
+        for (final hls in manifest.hls) {
+          if (hls is! VideoStreamInfo) continue;
+          final vHls = hls as VideoStreamInfo;
+          final hasAudio = hls is AudioStreamInfo;
+          if (!hasAudio && audioUrl == null) continue;
+          final h = vHls.videoResolution.height;
+          if (h >= 360 && h <= 1080 && !byHeight.containsKey(h)) {
+            byHeight[h] = VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: hls.url,
+              isMuxed: hasAudio,
+              headers: headers,
+            );
+          }
+        }
+
+        // 3. Always include muxed streams (360p/720p single-URL fallback)
+        for (final m in manifest.muxed) {
+          final h = m.videoResolution.height;
+          if (!byHeight.containsKey(h)) {
+            byHeight[h] = VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: m.url,
+              isMuxed: true,
+              headers: headers,
+            );
+          }
+        }
+
         if (byHeight.isEmpty) continue;
 
         final options = byHeight.values.toList()
@@ -235,13 +235,22 @@ class YoutubeVideoService {
         );
         fallbackBundle ??= bundle;
 
-        // Verify that the default option URL is reachable (not HTTP 403)
+        // Verify both the default option URL AND audioUrl (if adaptive) are reachable
         final testOpt = bundle.defaultOption;
-        if (await _probeUrl(testOpt.url, headers)) {
+        Future<bool> checkReachable(Map<String, String> h) async {
+          final videoOk = await _probeUrl(testOpt.url, h);
+          if (!videoOk) return false;
+          if (!testOpt.isMuxed && audioUrl != null) {
+            return await _probeUrl(audioUrl, h);
+          }
+          return true;
+        }
+
+        if (await checkReachable(headers)) {
           return bundle;
         }
         // Retry probe with minimal headers (no User-Agent/custom headers)
-        if (await _probeUrl(testOpt.url, const {})) {
+        if (await checkReachable(const {})) {
           return VideoStreamBundle(
             options: options
                 .map((o) => VideoQualityOption(

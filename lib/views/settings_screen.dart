@@ -476,7 +476,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.info_outline_rounded,
                     iconBgColor: const Color(0xFF9333EA),
                     title: "Tentang Aplikasi",
-                    subtitle: "MaoneArt Music v1.0.43",
+                    subtitle: "MaoneArt Music v1.0.44",
                     showChevron: true,
                     onTap: () {
                       Navigator.of(context).push(
@@ -494,7 +494,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   children: [
                     Text(
-                      "MaoneArt Music v1.0.43",
+                      "MaoneArt Music v1.0.44",
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

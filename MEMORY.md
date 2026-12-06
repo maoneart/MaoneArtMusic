@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.43+44 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.44+45 - 6 Desember 2026)
+- **Fix Pencarian Lirik Lagu Official YouTube (`MusicService.getSongLyrics`)**: Memecah otomatis judul berformat `"Artis - Judul"` / `"Judul - Artis"` menjadi pasangan kandidat `(artist, title)` untuk pencarian LRCLIB saat `song.artist` berasal dari nama channel/label YouTube.
+
+### (v1.0.43+44 - 6 Desember 2026)
 - **Local HTTP Video Proxy + `.m3u8` Rewriter + Client Stack `yt-dlp` (`YoutubeVideoService`)**:
   - Menambahkan `_LocalVideoProxy` (`127.0.0.1`) untuk menyalurkan semua request video HD `720p`/`1080p`, audio, redirect CDN, serta segmen `.m3u8` dengan `User-Agent` & headers asli klien (`visionOs`, `tvDowngraded`, `android`, `safari`) agar tidak terkena blokir 403 dari ExoPlayer.
 

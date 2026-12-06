@@ -7,6 +7,7 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import androidx.annotation.NonNull
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -20,6 +21,7 @@ class MainActivity: AudioServiceActivity() {
     private val EQ_CHANNEL = "com.maoneart.music/equalizer"
     private val VISUALIZER_CHANNEL = "com.maoneart.music/visualizer"
     private val VISUALIZER_STREAM_CHANNEL = "com.maoneart.music/visualizer_stream"
+    private val WAKELOCK_CHANNEL = "com.maoneart.music/wakelock"
 
     private var visualizer: Visualizer? = null
     private var eventSink: EventChannel.EventSink? = null
@@ -33,6 +35,23 @@ class MainActivity: AudioServiceActivity() {
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // 0. Keep-Screen-On MethodChannel for Video Stream
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WAKELOCK_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "setKeepScreenOn") {
+                val enable = call.argument<Boolean>("enable") ?: false
+                runOnUiThread {
+                    if (enable) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+                result.success(true)
+            } else {
+                result.notImplemented()
+            }
+        }
 
         // 1. Equalizer MethodChannel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EQ_CHANNEL).setMethodCallHandler { call, result ->

@@ -17,6 +17,7 @@ class VideoStreamScreen extends ConsumerStatefulWidget {
 }
 
 class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
+  static const MethodChannel _wakelockChannel = MethodChannel('com.maoneart.music/wakelock');
   final TextEditingController _searchController = TextEditingController();
   List<VideoStreamItem> _videos = [];
   bool _isLoadingList = true;
@@ -55,7 +56,14 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     super.dispose();
   }
 
+  void _setKeepScreenOn(bool enable) {
+    try {
+      _wakelockChannel.invokeMethod('setKeepScreenOn', {'enable': enable});
+    } catch (_) {}
+  }
+
   void _disposePlayers() {
+    _setKeepScreenOn(false);
     _syncTimer?.cancel();
     _syncTimer = null;
 
@@ -160,6 +168,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
       });
 
       await vCtrl.play();
+      _setKeepScreenOn(true);
       if (aPlayer != null) {
         aPlayer.play();
         _startAudioSyncWatchdog(vCtrl, aPlayer);
@@ -202,9 +211,11 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
     if (ctrl.value.isPlaying) {
       ctrl.pause();
       _audioPlayer?.pause();
+      _setKeepScreenOn(false);
     } else {
       ctrl.play();
       _audioPlayer?.play();
+      _setKeepScreenOn(true);
     }
   }
 

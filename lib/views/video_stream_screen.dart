@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../providers/player_provider.dart';
 import '../services/youtube_video_service.dart';
 import '../theme/maoneart_theme.dart';
@@ -26,6 +27,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
 
   VideoPlayerController? _controller;
   AudioPlayer? _audioPlayer;
+  WebViewController? _webController;
+  bool _useEmbedPlayer = false;
+  bool _embedLoading = false;
   Timer? _syncTimer;
 
   VideoStreamItem? _activeVideo;
@@ -61,7 +65,12 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      if (_controller?.value.isPlaying == true) {
+      if (_useEmbedPlayer && _webController != null) {
+        _webController?.runJavaScript(
+          'if(window.ytPlayer && window.ytPlayer.pauseVideo) window.ytPlayer.pauseVideo();',
+        );
+        _setKeepScreenOn(false);
+      } else if (_controller?.value.isPlaying == true) {
         _controller?.pause();
         _audioPlayer?.pause();
         _setKeepScreenOn(false);
@@ -87,6 +96,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     _setKeepScreenOn(false);
     _syncTimer?.cancel();
     _syncTimer = null;
+    _webController = null;
+    _useEmbedPlayer = false;
+    _embedLoading = false;
 
     final oldV = _controller;
     _controller = null;
@@ -114,12 +126,115 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     }
   }
 
+  String _buildEmbedHtml(String videoId) {
+    return '''
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+    #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <div id="player"></div>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    var ytPlayer;
+    function onYouTubeIframeAPIReady() {
+      ytPlayer = new YT.Player('player', {
+        videoId: '$videoId',
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          controls: 1,
+          fs: 0,
+          rel: 0,
+          modestbranding: 1,
+          vq: 'hd1080',
+          origin: 'https://www.youtube.com'
+        },
+        events: {
+          onReady: function(e) {
+            try { e.target.setPlaybackQuality('hd1080'); } catch (_) {}
+            try { e.target.playVideo(); } catch (_) {}
+            if (window.YtBridge) YtBridge.postMessage('ready');
+          },
+          onStateChange: function(e) {
+            if (e.data === 0 && window.YtBridge) YtBridge.postMessage('ended');
+          },
+          onError: function(e) {
+            if (window.YtBridge) YtBridge.postMessage('error:' + e.data);
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
+''';
+  }
+
   Future<void> _playVideo(VideoStreamItem item) async {
     final bgMusic = ref.read(playerProvider);
     if (bgMusic.isPlaying) {
       bgMusic.togglePlayPause();
     }
 
+    _disposePlayers();
+
+    final webCtrl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..addJavaScriptChannel(
+        'YtBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          if (!mounted) return;
+          final m = msg.message;
+          if (m == 'ready') {
+            setState(() => _embedLoading = false);
+            _setKeepScreenOn(true);
+          } else if (m == 'ended') {
+            _playNextVideo();
+          } else if (m.startsWith('error:')) {
+            _playNativeFallback(item);
+          }
+        },
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            if (mounted && _embedLoading) {
+              setState(() => _embedLoading = false);
+            }
+          },
+          onWebResourceError: (_) {
+            if (mounted && _useEmbedPlayer) {
+              _playNativeFallback(item);
+            }
+          },
+        ),
+      );
+
+    setState(() {
+      _activeVideo = item;
+      _activeBundle = null;
+      _selectedQuality = null;
+      _webController = webCtrl;
+      _useEmbedPlayer = true;
+      _embedLoading = true;
+      _isResolvingStream = false;
+      _streamError = null;
+    });
+
+    await webCtrl.loadHtmlString(
+      _buildEmbedHtml(item.id),
+      baseUrl: 'https://www.youtube.com',
+    );
+  }
+
+  Future<void> _playNativeFallback(VideoStreamItem item) async {
     _disposePlayers();
     setState(() {
       _activeVideo = item;
@@ -377,6 +492,17 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   void _openFullscreen() {
+    if (_useEmbedPlayer && _webController != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => _FullscreenEmbedPlayer(
+            controller: _webController!,
+            title: _activeVideo?.title ?? '',
+          ),
+        ),
+      );
+      return;
+    }
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
     Navigator.of(context).push(
@@ -862,6 +988,44 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
   }
 
   Widget _buildInlinePlayer(BuildContext context, Color accent, {bool isLandscape = false}) {
+    if (_useEmbedPlayer && _webController != null) {
+      return Container(
+        margin: EdgeInsets.fromLTRB(isLandscape ? 12 : 16, 6, isLandscape ? 8 : 16, 8),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: MaoneArtTheme.borderCol(context)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            children: [
+              Positioned.fill(child: WebViewWidget(controller: _webController!)),
+              if (_embedLoading)
+                const Center(child: CircularProgressIndicator(color: Colors.white)),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.black.withOpacity(0.55),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _openFullscreen,
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(Icons.fullscreen_rounded, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final ctrl = _controller;
     return Container(
       margin: EdgeInsets.fromLTRB(isLandscape ? 12 : 16, 6, isLandscape ? 8 : 16, 8),
@@ -1247,6 +1411,113 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _FullscreenEmbedPlayer extends StatefulWidget {
+  final WebViewController controller;
+  final String title;
+
+  const _FullscreenEmbedPlayer({
+    required this.controller,
+    required this.title,
+  });
+
+  @override
+  State<_FullscreenEmbedPlayer> createState() => _FullscreenEmbedPlayerState();
+}
+
+class _FullscreenEmbedPlayerState extends State<_FullscreenEmbedPlayer> {
+  bool _showTopBar = true;
+  Timer? _hideTimer;
+
+  void _resetTimer() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _showTopBar = false);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _resetTimer();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Listener(
+          onPointerDown: (_) {
+            if (!_showTopBar) {
+              setState(() => _showTopBar = true);
+            }
+            _resetTimer();
+          },
+          child: Stack(
+            children: [
+              Positioned.fill(child: WebViewWidget(controller: widget.controller)),
+              Positioned(
+                top: 10,
+                left: 12,
+                right: 12,
+                child: IgnorePointer(
+                  ignoring: !_showTopBar,
+                  child: AnimatedOpacity(
+                    opacity: _showTopBar ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 220),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white, size: 26),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

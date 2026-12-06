@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.44+45 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.45+46 - 6 Desember 2026)
+- **YouTube Embedded Player (WebView Resmi HD 720p/1080p) + Native Fallback (`VideoStreamScreen`)**:
+  - Menambahkan `webview_flutter: ^4.10.0` dengan YouTube IFrame API (`baseUrl: 'https://www.youtube.com'`, `vq=hd1080`) di `VideoStreamScreen` agar resolusi 720p/1080p jalan mulus anti-403 di hampir semua video, lengkap dengan `_FullscreenEmbedPlayer` (landscape auto-hide bar 3 detik) dan auto-fallback ke `YoutubeVideoService` (`360p`) bila video memblokir embed.
+
+### (v1.0.44+45 - 6 Desember 2026)
 - **Fix Pencarian Lirik Lagu Official YouTube (`MusicService.getSongLyrics`)**: Memecah otomatis judul berformat `"Artis - Judul"` / `"Judul - Artis"` menjadi pasangan kandidat `(artist, title)` untuk pencarian LRCLIB saat `song.artist` berasal dari nama channel/label YouTube.
 
 ### (v1.0.43+44 - 6 Desember 2026)

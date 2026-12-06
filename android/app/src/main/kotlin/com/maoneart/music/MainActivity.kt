@@ -236,6 +236,23 @@ class MainActivity: AudioServiceActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        try {
+            visualizer?.enabled = false
+        } catch (_: Exception) {}
+        isDispatchingFft = false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        try {
+            if (eventSink != null) {
+                visualizer?.enabled = true
+            }
+        } catch (_: Exception) {}
+    }
+
     override fun onDestroy() {
         stopNativeVisualizer()
         super.onDestroy()

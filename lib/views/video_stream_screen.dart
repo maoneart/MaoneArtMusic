@@ -17,7 +17,7 @@ class VideoStreamScreen extends ConsumerStatefulWidget {
   ConsumerState<VideoStreamScreen> createState() => _VideoStreamScreenState();
 }
 
-class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
+class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with WidgetsBindingObserver {
   static const MethodChannel _wakelockChannel = MethodChannel('com.maoneart.music/wakelock');
   final TextEditingController _searchController = TextEditingController();
   List<VideoStreamItem> _videos = [];
@@ -54,11 +54,24 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadVideos(_categoryQueries[_selectedChip]!);
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      if (_controller?.value.isPlaying == true) {
+        _controller?.pause();
+        _audioPlayer?.pause();
+        _setKeepScreenOn(false);
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _disposePlayers();
     super.dispose();

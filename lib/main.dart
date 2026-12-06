@@ -10,6 +10,7 @@ import 'services/audio_cache_service.dart';
 import 'theme/maoneart_theme.dart';
 import 'views/home_screen.dart';
 import 'views/search_screen.dart';
+import 'views/video_stream_screen.dart';
 import 'views/library_screen.dart';
 import 'views/settings_screen.dart';
 import 'widgets/glass_container.dart';
@@ -84,6 +85,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   final List<Widget> _screens = const [
     HomeScreen(),
     SearchScreen(),
+    VideoStreamScreen(),
     LibraryScreen(),
     SettingsScreen(),
   ];
@@ -174,8 +176,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                               children: [
                                 _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, "Home"),
                                 _buildNavItem(1, Icons.search_rounded, Icons.search_outlined, "Cari"),
-                                _buildNavItem(2, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
-                                _buildNavItem(3, Icons.settings_rounded, Icons.settings_outlined, "Pengaturan"),
+                                _buildNavItem(2, Icons.play_circle_filled_rounded, Icons.play_circle_outline_rounded, "Video"),
+                                _buildNavItem(3, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
+                                _buildNavItem(4, Icons.settings_rounded, Icons.settings_outlined, "Atur"),
                               ],
                             ),
                           ),
@@ -243,9 +246,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     const SizedBox(height: 6),
                     _buildRailItem(1, Icons.search_rounded, Icons.search_outlined, "Cari"),
                     const SizedBox(height: 6),
-                    _buildRailItem(2, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
+                    _buildRailItem(2, Icons.play_circle_filled_rounded, Icons.play_circle_outline_rounded, "Video"),
                     const SizedBox(height: 6),
-                    _buildRailItem(3, Icons.settings_rounded, Icons.settings_outlined, "Pengaturan"),
+                    _buildRailItem(3, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
+                    const SizedBox(height: 6),
+                    _buildRailItem(4, Icons.settings_rounded, Icons.settings_outlined, "Atur"),
                   ],
                 ),
               ),

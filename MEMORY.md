@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.16+17 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.17+18 - 6 Desember 2026)
+- **YouTube Video Stream Tab (`VideoStreamScreen`)**: Menambahkan tab menu **Video** tepat di antara **Cari** dan **Koleksi** pada bottom bar & landscape rail (`main.dart`), ditenagai `video_player` + `YoutubeVideoService` (muxed MP4 tokenless `[android, visionOs]`, bebas iklan, mendukung search, kategori, inline player, dan fullscreen), terisolasi penuh dari mesin audio yang terkunci.
+
+### (v1.0.16+17 - 6 Desember 2026)
 - **iOS-Style Redesign & Theme Switcher (Dark / White)**: Merombak tampilan Home, Search, Koleksi, Pengaturan, Navigation Bar, MiniPlayer, dan `SongTile` menjadi desain bersih ala iOS (Apple Music / Cupertino) yang mendukung pergantian tema **Dark Mode** dan **White (Light) Mode** secara real-time di Pengaturan via `themeProvider` (`SharedPreferences`).
 - **Top 10 Harian (`dayOfYear`)**: Rotasi Top 10 Trending / Indonesia / Global / FYP TikTok di `MusicService.getTrendingSongs` diubah dari mingguan menjadi **harian** (`dayOfYear % 6`).
 

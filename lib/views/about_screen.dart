@@ -91,7 +91,7 @@ class AboutScreen extends StatelessWidget {
                       border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.5)),
                     ),
                     child: const Text(
-                      "v1.0.55 (Release 2026)",
+                      "v1.0.56 (Release 2026)",
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -226,7 +226,7 @@ class AboutScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         _infoRow(Icons.apps_rounded, "Nama Aplikasi", "MaoneArt Music"),
-                        _infoRow(Icons.layers_rounded, "Versi Rilis", "v1.0.55 (Release 2026)"),
+                        _infoRow(Icons.layers_rounded, "Versi Rilis", "v1.0.56 (Release 2026)"),
                         _infoRow(Icons.code_rounded, "Bahasa Program", "Flutter & Dart (Google)"),
                         _infoRow(Icons.headphones_rounded, "Audio Engine", "ExoPlayer & YouTube Music"),
                         _infoRow(Icons.palette_rounded, "UI Design", "MaoneArt Glassmorphism", isLast: true),

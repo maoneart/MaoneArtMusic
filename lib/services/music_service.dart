@@ -1033,23 +1033,24 @@ class MusicService {
       } catch (_) {}
     }
 
-    // 4.5. SimpMusic Lyrics API + YouTube Music Official InnerTube Lyrics (GitHub pattern)
+    // 4.5. BetterLyrics-style parallel multi-source (SimpMusic + YTM InnerTube + KuGou + NetEase)
     try {
       final firstPair = pairs.last; // prefer extracted Artist - Title if present
       final ytmQuery = '${firstPair.title} ${firstPair.artist}'.trim();
-      final ytmSongs = await searchSongs(ytmQuery.isNotEmpty ? ytmQuery : cleanTitle, limit: 2)
+      final searchStr = ytmQuery.isNotEmpty ? ytmQuery : cleanTitle;
+
+      final ytmSongs = await searchSongs(searchStr, limit: 2)
           .timeout(const Duration(seconds: 4));
-      if (ytmSongs.isNotEmpty) {
-        final vid = ytmSongs.first.youtubeId ?? '';
-        if (vid.isNotEmpty) {
-          final results = await Future.wait([
-            _fetchSimpMusicLyrics(vid),
-            _fetchYtMusicOfficialLyrics(vid),
-          ]);
-          for (final r in results) {
-            if (r != null && r.trim().isNotEmpty) return r;
-          }
-        }
+      final vid = ytmSongs.isNotEmpty ? (ytmSongs.first.youtubeId ?? '') : '';
+
+      final results = await Future.wait([
+        if (vid.isNotEmpty) _fetchSimpMusicLyrics(vid),
+        if (vid.isNotEmpty) _fetchYtMusicOfficialLyrics(vid),
+        _fetchKuGouLyrics(searchStr, durationSeconds: durationSeconds),
+        _fetchNetEaseLyrics(searchStr),
+      ]);
+      for (final r in results) {
+        if (r != null && r.trim().isNotEmpty) return r;
       }
     } catch (_) {}
 
@@ -1110,6 +1111,70 @@ class MusicService {
       }
     } catch (_) {}
 
+    return null;
+  }
+
+  /// KuGou Music LRC Lyrics (BetterLyrics / OuterTune provider)
+  Future<String?> _fetchKuGouLyrics(String query, {int? durationSeconds}) async {
+    if (query.trim().isEmpty) return null;
+    try {
+      final durMs = (durationSeconds ?? 0) > 0 ? durationSeconds! * 1000 : 0;
+      final searchUri = Uri.parse(
+        'https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${Uri.encodeComponent(query)}&duration=$durMs',
+      );
+      final searchRes = await http.get(searchUri).timeout(const Duration(seconds: 4));
+      if (searchRes.statusCode != 200) return null;
+      final data = json.decode(searchRes.body);
+      final candidates = data['candidates'];
+      if (candidates is! List || candidates.isEmpty) return null;
+
+      final first = candidates.first as Map;
+      final id = first['id']?.toString() ?? '';
+      final accesskey = first['accesskey']?.toString() ?? '';
+      if (id.isEmpty || accesskey.isEmpty) return null;
+
+      final dlUri = Uri.parse(
+        'https://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accesskey&fmt=lrc&charset=utf8',
+      );
+      final dlRes = await http.get(dlUri).timeout(const Duration(seconds: 4));
+      if (dlRes.statusCode != 200) return null;
+      final dlJson = json.decode(dlRes.body);
+      final b64 = dlJson['content']?.toString().trim() ?? '';
+      if (b64.isEmpty) return null;
+
+      final decoded = utf8.decode(base64Decode(b64), allowMalformed: true).trim();
+      if (decoded.isNotEmpty) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  /// NetEase Cloud Music LRC Lyrics (BetterLyrics / LiriQo provider)
+  Future<String?> _fetchNetEaseLyrics(String query) async {
+    if (query.trim().isEmpty) return null;
+    try {
+      final searchUri = Uri.parse(
+        'https://music.163.com/api/search/get/web?s=${Uri.encodeComponent(query)}&type=1&limit=3',
+      );
+      final searchRes = await http
+          .get(searchUri, headers: const {'Referer': 'https://music.163.com/'})
+          .timeout(const Duration(seconds: 4));
+      if (searchRes.statusCode != 200) return null;
+      final data = json.decode(searchRes.body);
+      final songs = data['result']?['songs'];
+      if (songs is! List || songs.isEmpty) return null;
+
+      final songId = songs.first['id']?.toString() ?? '';
+      if (songId.isEmpty) return null;
+
+      final lrcUri = Uri.parse('https://music.163.com/api/song/lyric?id=$songId&lv=1&tv=-1');
+      final lrcRes = await http
+          .get(lrcUri, headers: const {'Referer': 'https://music.163.com/'})
+          .timeout(const Duration(seconds: 4));
+      if (lrcRes.statusCode != 200) return null;
+      final lrcJson = json.decode(lrcRes.body);
+      final lrc = lrcJson['lrc']?['lyric']?.toString().trim();
+      if (lrc != null && lrc.isNotEmpty) return lrc;
+    } catch (_) {}
     return null;
   }
 

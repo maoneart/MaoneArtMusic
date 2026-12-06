@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.55+56 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.56+57 - 6 Desember 2026)
+- **Provider Lirik ala BetterLyrics (`KuGou` + `NetEase`)**: Menambahkan `_fetchKuGouLyrics` (`lyrics.kugou.com`) dan `_fetchNetEaseLyrics` (`music.163.com`) secara paralel bersama LRCLIB, SimpMusic API, YouTube Music InnerTube, Lyrics.ovh, dan YouTube Closed Captions.
+- **Fix Multi-Video Candidate Failover di Saklar `Lagu ⇄ Video` (`PlayerScreen`)**: Jika `song.youtubeId` berupa audio/topic track yang gagal dimuat sebagai video, otomatis mencari video musik resmi (`official video`) dan mencoba seluruh opsi kualitas hingga berhasil play.
+
+### (v1.0.55+56 - 6 Desember 2026)
 - **Fitur Rekap Musik Nyata (`MusicRecapService` + `RecapScreen`)**:
   - Mencatat putaran lagu & estimasi menit mendengarkan di `SharedPreferences` (otomatis terisi dari riwayat `StorageService.getRecent()` bila baru pertama dibuka), menampilkan **Total Lagu, Menit Mendengarkan, Top 5 Lagu, Top 3 Artis**, dan tombol **Bagikan Rekap** PNG; dapat diakses dari banner **Rekap Musikmu** di `LibraryScreen` & menu **Pengaturan**.
 - **Fix Saklar Cover ⇄ Video di `PlayerScreen`**: Menambahkan failover loop di seluruh `bundle.options` (`media_kit`) dengan verifikasi `duration > Duration.zero` / `error` listener dan `seek` setelah stream siap agar video langsung jalan saat beralih dari Cover.

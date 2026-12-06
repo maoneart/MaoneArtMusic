@@ -75,63 +75,74 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     });
 
     try {
-      var vid = (song.youtubeId ?? '').trim();
-      if (vid.isEmpty) {
-        final found = await YoutubeVideoService.instance
-            .searchVideos('${MusicService.formatSongTitle(song.title)} ${song.artist}', limit: 1);
-        if (found.isNotEmpty) vid = found.first.id;
-      }
-      if (vid.isEmpty) throw Exception('Video tidak ditemukan');
+      final candidateIds = <String>[];
+      final directVid = (song.youtubeId ?? '').trim();
+      if (directVid.isNotEmpty) candidateIds.add(directVid);
 
-      final bundle = await YoutubeVideoService.instance.resolveStreamBundle(vid);
-      if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
-      if (bundle == null || bundle.options.isEmpty) throw Exception('Stream video kosong');
+      final searchQuery = '${MusicService.formatSongTitle(song.title)} ${_extractRealArtistName(song)} official video';
+      try {
+        final found = await YoutubeVideoService.instance.searchVideos(searchQuery, limit: 3);
+        for (final f in found) {
+          if (f.id.isNotEmpty && !candidateIds.contains(f.id)) {
+            candidateIds.add(f.id);
+          }
+        }
+      } catch (_) {}
 
-      // Failover loop across resolved options (720p -> fallback 360p muxed) until one actually plays
+      if (candidateIds.isEmpty) throw Exception('Video tidak ditemukan');
+
       mk.Player? workingPlayer;
       VideoController? workingCtrl;
-      for (final opt in bundle.options) {
+
+      for (final vid in candidateIds) {
         if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
-        final p = mk.Player(
-          configuration: const mk.PlayerConfiguration(
-            title: 'MaoneArt Video Mode',
-            bufferSize: 16 * 1024 * 1024,
-          ),
-        );
-        final ctrl = VideoController(p);
-        final errCompleter = Completer<Object>();
-        final sub = p.stream.error.listen((err) {
-          if (err.isNotEmpty && !errCompleter.isCompleted) {
-            errCompleter.complete(Exception(err));
-          }
-        });
+        final bundle = await YoutubeVideoService.instance.resolveStreamBundle(vid);
+        if (bundle == null || bundle.options.isEmpty) continue;
 
-        try {
-          await p.open(
-            mk.Media(opt.url.toString(), httpHeaders: opt.headers ?? bundle.headers),
-            play: false,
+        for (final opt in bundle.options) {
+          if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
+          final p = mk.Player(
+            configuration: const mk.PlayerConfiguration(
+              title: 'MaoneArt Video Mode',
+              bufferSize: 16 * 1024 * 1024,
+            ),
           );
-          final optAudio = opt.audioUrl ?? bundle.audioUrl;
-          if (!opt.isMuxed && optAudio != null) {
-            await p.setAudioTrack(mk.AudioTrack.uri(optAudio.toString()));
-          }
-          await p.play();
-          await Future.any([
-            p.stream.duration.firstWhere((d) => d > Duration.zero),
-            errCompleter.future.then((e) => throw e),
-          ]).timeout(const Duration(seconds: 6));
+          final ctrl = VideoController(p);
+          final errCompleter = Completer<Object>();
+          final sub = p.stream.error.listen((err) {
+            if (err.isNotEmpty && !errCompleter.isCompleted) {
+              errCompleter.complete(Exception(err));
+            }
+          });
 
-          if (startPos > Duration.zero) {
-            await p.seek(startPos);
+          try {
+            await p.open(
+              mk.Media(opt.url.toString(), httpHeaders: opt.headers ?? bundle.headers),
+              play: false,
+            );
+            final optAudio = opt.audioUrl ?? bundle.audioUrl;
+            if (!opt.isMuxed && optAudio != null) {
+              await p.setAudioTrack(mk.AudioTrack.uri(optAudio.toString()));
+            }
+            await p.play();
+            await Future.any([
+              p.stream.duration.firstWhere((d) => d > Duration.zero),
+              errCompleter.future.then((e) => throw e),
+            ]).timeout(const Duration(seconds: 8));
+
+            if (startPos > Duration.zero) {
+              await p.seek(startPos);
+            }
+            sub.cancel();
+            workingPlayer = p;
+            workingCtrl = ctrl;
+            break;
+          } catch (_) {
+            sub.cancel();
+            p.dispose();
           }
-          sub.cancel();
-          workingPlayer = p;
-          workingCtrl = ctrl;
-          break;
-        } catch (_) {
-          sub.cancel();
-          p.dispose();
         }
+        if (workingPlayer != null) break;
       }
 
       if (workingPlayer == null || workingCtrl == null) {

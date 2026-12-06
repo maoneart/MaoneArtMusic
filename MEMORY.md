@@ -7,6 +7,7 @@
 
 ## 🚀 Update Terbaru (v1.0.37+38 - 6 Desember 2026)
 - **Fix Video HD 720p & 1080p Playback (`YoutubeVideoService`)**: Mengubah prioritas klien ke `[android, tv, visionOs]` agar `videoOnly` H.264 (`avc1`) MP4 720p/1080p + `audioOnly` AAC (`mp4a`) dipilih pertama kali untuk `ExoPlayer`, disertai verifikasi HTTP probe ganda (URL video + `audioUrl`) sehingga kualitas 720p/1080p tidak lagi mentok jatuh ke 360p.
+- **Fullscreen Auto-Hide Controls (`_FullscreenVideoPlayer`)**: Judul, tombol play/pause/skip, dan progress bar otomatis tersembunyi setelah 3 detik (`AnimatedOpacity` + `IgnorePointer`) saat mode landscape fullscreen, serta muncul kembali saat layar di-tap.
 
 ### (v1.0.36+37 - 6 Desember 2026)
 - **Full-Bleed Wide Header (`MaoneArtTopHeader`) & Home Header Asli**: Memperluas `bg_header.png` dengan gradasi lebih terang & area bawah lebih lega di `SettingsScreen` dan `LibraryScreen`, serta mengembalikan header `HomeScreen` ke desain bersih `Contoh.png` (`logo_note.png` + `"Music"`).

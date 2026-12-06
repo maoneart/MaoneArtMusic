@@ -967,10 +967,31 @@ class _FullscreenVideoPlayer extends StatefulWidget {
 class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
   String? _seekOverlay;
   Offset? _tapPos;
+  bool _showControls = true;
+  Timer? _hideTimer;
+
+  void _resetHideTimer() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) {
+      _resetHideTimer();
+    } else {
+      _hideTimer?.cancel();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _resetHideTimer();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -980,6 +1001,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
 
   @override
   void dispose() {
+    _hideTimer?.cancel();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -1000,7 +1022,9 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
         ctrl.play();
         widget.audioPlayer?.play();
       }
+      _showControls = true;
     });
+    _resetHideTimer();
   }
 
   void _seekRel(int seconds) {
@@ -1013,6 +1037,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
     setState(() {
       _seekOverlay = seconds < 0 ? '« ${seconds.abs()}s' : '+${seconds}s »';
     });
+    if (_showControls) _resetHideTimer();
     Future.delayed(const Duration(milliseconds: 700), () {
       if (mounted) setState(() => _seekOverlay = null);
     });
@@ -1033,7 +1058,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (d) => _tapPos = d.localPosition,
                   onDoubleTapDown: (d) => _tapPos = d.localPosition,
-                  onTap: _togglePlay,
+                  onTap: _toggleControls,
                   onDoubleTap: () {
                     final w = constraints.maxWidth;
                     final dx = _tapPos?.dx ?? (w / 2);
@@ -1068,76 +1093,90 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                   top: 12,
                   left: 12,
                   right: 12,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (widget.qualityLabel.isNotEmpty)
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            widget.onQualityTap();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                      opacity: _showControls ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
                             child: Text(
-                              "${widget.qualityLabel} ▾",
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                             ),
                           ),
-                        ),
-                    ],
+                          if (widget.qualityLabel.isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                widget.onQualityTap();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  "${widget.qualityLabel} ▾",
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 Positioned(
                   bottom: 18,
                   left: 18,
                   right: 18,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 26),
-                        onPressed: () => _seekRel(-10),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 30,
-                        ),
-                        onPressed: _togglePlay,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 26),
-                        onPressed: () => _seekRel(10),
-                      ),
-                      Expanded(
-                        child: VideoProgressIndicator(
-                          ctrl,
-                          allowScrubbing: true,
-                          colors: const VideoProgressColors(
-                            playedColor: Color(0xFF007AFF),
-                            bufferedColor: Colors.white38,
-                            backgroundColor: Colors.white24,
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                      opacity: _showControls ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 26),
+                            onPressed: () => _seekRel(-10),
                           ),
-                        ),
+                          IconButton(
+                            icon: Icon(
+                              ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                            onPressed: _togglePlay,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 26),
+                            onPressed: () => _seekRel(10),
+                          ),
+                          Expanded(
+                            child: VideoProgressIndicator(
+                              ctrl,
+                              allowScrubbing: true,
+                              colors: const VideoProgressColors(
+                                playedColor: Color(0xFF007AFF),
+                                bufferedColor: Colors.white38,
+                                backgroundColor: Colors.white24,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],

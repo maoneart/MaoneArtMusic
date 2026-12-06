@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:media_kit_video/media_kit_video.dart';
 import '../models/artist.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/music_service.dart';
+import '../services/youtube_video_service.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/seek_bar.dart';
@@ -44,6 +48,113 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   bool _isNavigatingMeta = false;
+  bool _showVideoMode = false;
+  bool _isLoadingVideoMode = false;
+  String? _videoModeError;
+  String? _videoSongId;
+  mk.Player? _mkPlayer;
+  VideoController? _mkController;
+
+  Future<void> _switchToVideoMode(Song song, PlayerStateNotifier playerState) async {
+    if (_showVideoMode && _videoSongId == song.id) return;
+    final startPos = playerState.position;
+    if (playerState.isPlaying) {
+      await ref.read(playerProvider).pause();
+    }
+
+    _disposeInPlayerVideo();
+    setState(() {
+      _showVideoMode = true;
+      _isLoadingVideoMode = true;
+      _videoModeError = null;
+      _videoSongId = song.id;
+      _showLyrics = false;
+      _showQueue = false;
+      _showVisualizer = false;
+    });
+
+    try {
+      var vid = (song.youtubeId ?? '').trim();
+      if (vid.isEmpty) {
+        final found = await YoutubeVideoService.instance
+            .searchVideos('${MusicService.formatSongTitle(song.title)} ${song.artist}', limit: 1);
+        if (found.isNotEmpty) vid = found.first.id;
+      }
+      if (vid.isEmpty) throw Exception('Video tidak ditemukan');
+
+      final bundle = await YoutubeVideoService.instance.resolveStreamBundle(vid);
+      if (!mounted || !_showVideoMode || _videoSongId != song.id) return;
+      if (bundle == null || bundle.options.isEmpty) throw Exception('Stream video kosong');
+
+      final opt = bundle.defaultOption;
+      final p = mk.Player(
+        configuration: const mk.PlayerConfiguration(
+          title: 'MaoneArt Video Mode',
+          bufferSize: 16 * 1024 * 1024,
+        ),
+      );
+      final ctrl = VideoController(p);
+      await p.open(
+        mk.Media(opt.url.toString(), httpHeaders: opt.headers ?? bundle.headers),
+        play: false,
+      );
+      final optAudio = opt.audioUrl ?? bundle.audioUrl;
+      if (!opt.isMuxed && optAudio != null) {
+        await p.setAudioTrack(mk.AudioTrack.uri(optAudio.toString()));
+      }
+      if (startPos > Duration.zero) {
+        await p.seek(startPos);
+      }
+      await p.play();
+      _syncKaraokeWakelock(true);
+
+      if (!mounted || !_showVideoMode || _videoSongId != song.id) {
+        p.dispose();
+        return;
+      }
+      setState(() {
+        _mkPlayer = p;
+        _mkController = ctrl;
+        _isLoadingVideoMode = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingVideoMode = false;
+          _videoModeError = 'Video belum tersedia untuk lagu ini.';
+        });
+      }
+    }
+  }
+
+  Future<void> _exitVideoMode({bool resumeAudio = true}) async {
+    final videoPos = _mkPlayer?.state.position ?? Duration.zero;
+    _disposeInPlayerVideo();
+    if (mounted) {
+      setState(() {
+        _showVideoMode = false;
+        _isLoadingVideoMode = false;
+        _videoModeError = null;
+      });
+    }
+    if (resumeAudio) {
+      final p = ref.read(playerProvider);
+      if (videoPos > Duration.zero) {
+        await p.seek(videoPos);
+      }
+      if (!p.isPlaying) {
+        p.togglePlayPause();
+      }
+    }
+  }
+
+  void _disposeInPlayerVideo() {
+    final old = _mkPlayer;
+    _mkPlayer = null;
+    _mkController = null;
+    _videoSongId = null;
+    old?.dispose();
+  }
 
   String _extractRealArtistName(Song song) {
     final cleanTitle = MusicService.formatSongTitle(song.title);
@@ -127,6 +238,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   @override
   void dispose() {
+    _disposeInPlayerVideo();
     _syncKaraokeWakelock(false);
     super.dispose();
   }
@@ -134,8 +246,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(playerProvider);
-    _syncKaraokeWakelock(playerState.isKaraokeMode);
+    _syncKaraokeWakelock(playerState.isKaraokeMode || _showVideoMode);
     final song = playerState.currentSong;
+    if (song != null && _showVideoMode && _videoSongId != null && _videoSongId != song.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _showVideoMode) _switchToVideoMode(song, playerState);
+      });
+    }
 
     if (song == null) {
       return Scaffold(
@@ -374,6 +491,60 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
       child: Column(
         children: [
+          if (!_showLyrics && !_showQueue && !_showVisualizer)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        if (_showVideoMode) _exitVideoMode(resumeAudio: true);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: !_showVideoMode ? Colors.white.withOpacity(0.24) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          "Lagu",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: !_showVideoMode ? FontWeight.w700 : FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => _switchToVideoMode(song, playerState),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _showVideoMode ? Colors.white.withOpacity(0.24) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          "Video",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: _showVideoMode ? FontWeight.w700 : FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: _showVisualizer
                 ? _buildVisualizerView(context, playerState, song)
@@ -381,7 +552,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     ? _buildLyricsView(playerState)
                     : _showQueue
                         ? _buildQueueView(playerState)
-                        : _buildMainArtwork(context, song),
+                        : _showVideoMode
+                            ? _buildInPlayerVideoView(context)
+                            : _buildMainArtwork(context, song),
           ),
 
           const SizedBox(height: 16),
@@ -1149,6 +1322,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildInPlayerVideoView(BuildContext context) {
+    return Center(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          color: Colors.black,
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: _isLoadingVideoMode
+                ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                : _videoModeError != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            _videoModeError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    : (_mkController != null
+                        ? Video(controller: _mkController!, controls: MaterialVideoControls)
+                        : const SizedBox.shrink()),
+          ),
+        ),
+      ),
     );
   }
 

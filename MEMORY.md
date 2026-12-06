@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.52+53 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.53+54 - 6 Desember 2026)
+- **Saklar Lagu (Cover) ⇄ Video Langsung di Player (`PlayerScreen`)**: Menambahkan pill saklar `Lagu | Video` di atas Cover Artwork pada `PlayerScreen` untuk langsung berpindah ke pemutaran video `media_kit` di detik yang sama dan kembali melanjutkan audio musik secara mulus.
+
+### (v1.0.52+53 - 6 Desember 2026)
 - **Bagikan Lirik sebagai Gambar PNG & Video MP4 Kata-demi-Kata (`ShareLyricsScreen` + `LyricVideoExporter.kt`)**:
   - Mendukung rasio **1:1, 4:5, 9:16, 16:9**, latar **Kaca, Polos, Buram, Gradasi**, pilihan jenis huruf (**Sans, Serif, Mono, Rounded**) & ketebalan (**Normal, Medium, Bold, ExtraBold**), serta pemilihan 1–5 baris lirik.
   - Mode **Video MP4** merender animasi lirik muncul **kata demi kata** secara native via `MediaCodec` + `MediaMuxer` (`LyricVideoExporter.kt`) dan dibagikan lewat `FileProvider`.

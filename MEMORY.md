@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.19+20 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.21+22 - 6 Desember 2026)
+- **Spotify-Style Search History (`SearchScreen`)**: Menambahkan riwayat pencarian persisten (`SharedPreferences`), tampil otomatis saat kotak pencarian kosong dengan judul **"Pencarian Terakhir"**, ikon jam, tap untuk cari ulang, tombol **X** per item, dan **"Hapus Semua"**.
+- **Video Search Terbaru → Terlama**: Menggunakan `SortFilters.uploadDate` + sort descending tanggal upload di `YoutubeVideoService`.
+
+### (v1.0.19+20 - 6 Desember 2026)
 - **Fix Search Box Single-Line & Enter Submit**: Menambahkan `maxLines: 1`, `keyboardType: TextInputType.text`, `contentPadding` simetris, serta deteksi `\n` di `onChanged` pada `SearchScreen` dan `VideoStreamScreen` agar menekan Enter/Search di keyboard langsung mengeksekusi pencarian (tidak turun baris).
 
 ### (v1.0.18+19 - 6 Desember 2026)

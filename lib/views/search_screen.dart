@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/music_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
@@ -24,8 +25,10 @@ class SearchScreen extends ConsumerStatefulWidget {
 }
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
+  static const String _historyKey = 'maoneart_music_search_history';
   final TextEditingController _searchController = TextEditingController();
   String _selectedTab = 'Semua'; // 'Semua', 'Lagu', 'Album', 'Artis'
+  List<String> _searchHistory = [];
 
   final List<String> _quickCategories = [
     'Indonesian Hits',
@@ -37,6 +40,51 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_historyKey) ?? [];
+      if (mounted) setState(() => _searchHistory = list);
+    } catch (_) {}
+  }
+
+  Future<void> _saveHistoryQuery(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return;
+    final updated = List<String>.from(_searchHistory)
+      ..removeWhere((e) => e.toLowerCase() == clean.toLowerCase())
+      ..insert(0, clean);
+    if (updated.length > 10) updated.removeRange(10, updated.length);
+    if (mounted) setState(() => _searchHistory = updated);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_historyKey, updated);
+    } catch (_) {}
+  }
+
+  Future<void> _removeHistoryItem(String query) async {
+    final updated = List<String>.from(_searchHistory)..remove(query);
+    if (mounted) setState(() => _searchHistory = updated);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_historyKey, updated);
+    } catch (_) {}
+  }
+
+  Future<void> _clearAllHistory() async {
+    if (mounted) setState(() => _searchHistory = []);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_historyKey);
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -44,6 +92,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _triggerSearch(String query) {
     final clean = query.replaceAll('*', '').trim();
+    if (clean.isEmpty) return;
     _searchController.text = clean;
     _searchController.selection = TextSelection.fromPosition(
       TextPosition(offset: clean.length),
@@ -51,6 +100,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {
       _selectedTab = 'Semua';
     });
+    _saveHistoryQuery(clean);
     ref.read(musicProvider).search(clean);
   }
 
@@ -308,6 +358,63 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     );
                   }
                   if (_searchController.text.isEmpty) {
+                    if (_searchHistory.isNotEmpty) {
+                      return ListView(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, isLandscape ? 85 : 155),
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Pencarian Terakhir",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: MaoneArtTheme.textPrimary(context),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _clearAllHistory,
+                                child: Text(
+                                  "Hapus Semua",
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: MaoneArtTheme.accent(context),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          ..._searchHistory.map((item) {
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                              dense: true,
+                              leading: Icon(Icons.history_rounded, size: 20, color: MaoneArtTheme.textSecondary(context)),
+                              title: Text(
+                                item,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: MaoneArtTheme.textPrimary(context),
+                                ),
+                              ),
+                              trailing: IconButton(
+                                icon: Icon(Icons.close_rounded, size: 19, color: MaoneArtTheme.textSecondary(context)),
+                                onPressed: () => _removeHistoryItem(item),
+                              ),
+                              onTap: () {
+                                FocusScope.of(context).unfocus();
+                                _triggerSearch(item);
+                              },
+                            );
+                          }),
+                        ],
+                      );
+                    }
                     return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

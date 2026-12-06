@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:audio_session/audio_session.dart';
+import 'audio_dsp_service.dart';
 
 MyAudioHandler? globalAudioHandler;
 
@@ -41,6 +42,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   MyAudioHandler() {
     _player = AudioPlayer(
+      audioPipeline: AudioDspService.instance.createPipeline(),
       audioLoadConfiguration: const AudioLoadConfiguration(
         androidLoadControl: AndroidLoadControl(
           maxBufferDuration: Duration(seconds: 60),
@@ -50,6 +52,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       ),
     );
 
+    AudioDspService.instance.init();
     _initAudioSession();
     _initListeners();
   }

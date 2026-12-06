@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/player_provider.dart';
+import '../services/audio_dsp_service.dart';
 import '../theme/maoneart_theme.dart';
 
 void showEqualizerModal(BuildContext context) {
@@ -108,6 +109,193 @@ class _EqualizerModalState extends ConsumerState<EqualizerModal> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 0. Built-in DAP Audio DSP & Multi-Band Equalizer
+                        AnimatedBuilder(
+                          animation: AudioDspService.instance,
+                          builder: (context, _) {
+                            final dsp = AudioDspService.instance;
+                            final presets = AudioDspService.presetCurves.keys.toList();
+                            final bands = dsp.bands;
+                            final gains = dsp.bandGains;
+
+                            String formatFreq(double hz) {
+                              if (hz >= 1000) {
+                                final khz = hz / 1000.0;
+                                return khz % 1 == 0 ? '${khz.toInt()}k' : '${khz.toStringAsFixed(1)}k';
+                              }
+                              return '${hz.round()}';
+                            }
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: dsp.enabled
+                                      ? MaoneArtTheme.primaryCyan.withOpacity(0.45)
+                                      : Colors.white.withOpacity(0.12),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.graphic_eq_rounded,
+                                        color: MaoneArtTheme.primaryCyan,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Expanded(
+                                        child: Text(
+                                          "DAP Audio DSP (Built-in)",
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => dsp.reset(),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          "Reset",
+                                          style: TextStyle(color: Colors.white54, fontSize: 11),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Switch.adaptive(
+                                        value: dsp.enabled,
+                                        activeColor: MaoneArtTheme.primaryCyan,
+                                        onChanged: (v) => dsp.setEnabled(v),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: presets.map((name) {
+                                        final selected = dsp.preset == name;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 6),
+                                          child: ChoiceChip(
+                                            label: Text(
+                                              name,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: selected ? Colors.black : Colors.white70,
+                                              ),
+                                            ),
+                                            selected: selected,
+                                            selectedColor: MaoneArtTheme.primaryCyan,
+                                            backgroundColor: Colors.white.withOpacity(0.08),
+                                            side: BorderSide.none,
+                                            visualDensity: VisualDensity.compact,
+                                            onSelected: (_) => dsp.applyPreset(name),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  // Clarity / Loudness Preamp
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        "Clarity & Preamp Gain",
+                                        style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                                      ),
+                                      Text(
+                                        "+${dsp.clarityDb.toStringAsFixed(1)} dB",
+                                        style: const TextStyle(
+                                          color: MaoneArtTheme.primaryCyan,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      trackHeight: 3,
+                                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                    ),
+                                    child: Slider(
+                                      value: dsp.clarityDb,
+                                      min: 0.0,
+                                      max: 8.0,
+                                      activeColor: MaoneArtTheme.primaryCyan,
+                                      inactiveColor: Colors.white12,
+                                      onChanged: (v) => dsp.setClarityDb(v),
+                                    ),
+                                  ),
+                                  if (bands.isNotEmpty && gains.length == bands.length) ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                      children: List.generate(bands.length, (i) {
+                                        final gain = gains[i].clamp(dsp.minDb, dsp.maxDb);
+                                        return Expanded(
+                                          child: Column(
+                                            children: [
+                                              Text(
+                                                "${gain >= 0 ? '+' : ''}${gain.round()}",
+                                                style: const TextStyle(color: Colors.white60, fontSize: 10),
+                                              ),
+                                              SizedBox(
+                                                height: 120,
+                                                child: RotatedBox(
+                                                  quarterTurns: 3,
+                                                  child: SliderTheme(
+                                                    data: SliderTheme.of(context).copyWith(
+                                                      trackHeight: 3,
+                                                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                                    ),
+                                                    child: Slider(
+                                                      value: gain,
+                                                      min: dsp.minDb,
+                                                      max: dsp.maxDb,
+                                                      activeColor: dsp.enabled
+                                                          ? MaoneArtTheme.primaryCyan
+                                                          : Colors.white38,
+                                                      inactiveColor: Colors.white12,
+                                                      onChanged: (v) => dsp.setBandGain(i, v),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                formatFreq(bands[i].centerFrequency),
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+
                         // Card Equalizer Bawaan HP (Hardware EQ)
                         Container(
                           padding: const EdgeInsets.all(16),

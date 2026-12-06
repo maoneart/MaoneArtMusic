@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.34+35 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.35+36 - 6 Desember 2026)
+- **Built-in DAP Audio DSP & Multi-Band Equalizer (`AudioDspService`)**: Menambahkan `AndroidEqualizer` + `AndroidLoudnessEnhancer` via `AudioPipeline` pada `MyAudioHandler`, preset DSP (*Flat, DAP Studio, Jernih & Vokal, Bass Boost, Akustik*), slider *Clarity & Preamp Gain* (`0–8 dB`), dan 5-band Equalizer interaktif persisten (`SharedPreferences`) langsung di `EqualizerModal`.
+
+### (v1.0.34+35 - 6 Desember 2026)
 - **Fix Force Close Saat Pindah Aplikasi**:
   - `MainActivity.kt`: Menonaktifkan `Visualizer` saat `onPause()` dan mengaktifkannya kembali saat `onResume()` (bila `eventSink != null`) agar tidak memicu exception background mic/FFT saat user berpindah aplikasi.
   - `VideoStreamScreen`: Menambahkan `WidgetsBindingObserver` (`didChangeAppLifecycleState`) untuk otomatis menjeda `VideoPlayerController` & `AudioPlayer` saat `AppLifecycleState.paused`.

@@ -3,6 +3,7 @@ package com.maoneart.music
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.Visualizer
 import android.os.Handler
@@ -109,6 +110,16 @@ class MainActivity: AudioServiceActivity() {
                         mainHandler.post { result.success(ok) }
                     }.start()
                 }
+                "openUrl" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    try {
+                        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        startActivity(viewIntent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -174,6 +185,16 @@ class MainActivity: AudioServiceActivity() {
                 "stopVisualizer" -> {
                     stopNativeVisualizer()
                     result.success(true)
+                }
+                "openUrl" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    try {
+                        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        startActivity(viewIntent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
                 }
                 else -> result.notImplemented()
             }

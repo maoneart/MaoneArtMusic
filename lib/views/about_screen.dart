@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({Key? key}) : super(key: key);
+
+  static const MethodChannel _shareChannel = MethodChannel('com.maoneart.music/share');
+
+  Future<void> _openUrl(String url) async {
+    try {
+      await _shareChannel.invokeMethod('openUrl', {'url': url});
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +91,7 @@ class AboutScreen extends StatelessWidget {
                       border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.5)),
                     ),
                     child: const Text(
-                      "v1.0.53 (Release 2026)",
+                      "v1.0.54 (Release 2026)",
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -157,13 +166,29 @@ class AboutScreen extends StatelessWidget {
                               const SizedBox(height: 10),
                               Row(
                                 children: [
-                                  _socialBadge(Icons.code_rounded, Colors.white),
+                                  _socialBadge(
+                                    Icons.code_rounded,
+                                    Colors.white,
+                                    onTap: () => _openUrl('https://github.com/maoneart/MaoneArtMusic'),
+                                  ),
                                   const SizedBox(width: 8),
-                                  _socialBadge(Icons.play_arrow_rounded, const Color(0xFFFF3B30)),
+                                  _socialBadge(
+                                    Icons.camera_alt_rounded,
+                                    const Color(0xFFEC4899),
+                                    onTap: () => _openUrl('https://www.instagram.com/maone_art'),
+                                  ),
                                   const SizedBox(width: 8),
-                                  _socialBadge(Icons.music_note_rounded, Colors.white),
+                                  _socialBadge(
+                                    Icons.music_note_rounded,
+                                    const Color(0xFF00F0FF),
+                                    onTap: () => _openUrl('https://www.tiktok.com/@maoneart'),
+                                  ),
                                   const SizedBox(width: 8),
-                                  _socialBadge(Icons.language_rounded, Colors.white),
+                                  _socialBadge(
+                                    Icons.language_rounded,
+                                    Colors.white,
+                                    onTap: () => _openUrl('https://maoneart.my.id'),
+                                  ),
                                 ],
                               ),
                             ],
@@ -201,7 +226,7 @@ class AboutScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         _infoRow(Icons.apps_rounded, "Nama Aplikasi", "MaoneArt Music"),
-                        _infoRow(Icons.layers_rounded, "Versi Rilis", "v1.0.53 (Release 2026)"),
+                        _infoRow(Icons.layers_rounded, "Versi Rilis", "v1.0.54 (Release 2026)"),
                         _infoRow(Icons.code_rounded, "Bahasa Program", "Flutter & Dart (Google)"),
                         _infoRow(Icons.headphones_rounded, "Audio Engine", "ExoPlayer & YouTube Music"),
                         _infoRow(Icons.palette_rounded, "UI Design", "MaoneArt Glassmorphism", isLast: true),
@@ -269,6 +294,129 @@ class AboutScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+
+                  // Ikuti Sosial Media MaoneArt (TikTok & Instagram)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF140C24).withOpacity(0.78),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withOpacity(0.14)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.public_rounded, color: Color(0xFFEC4899), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              "Ikuti & Hubungi MaoneArt",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => _openUrl('https://www.tiktok.com/@maoneart'),
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.45)),
+                                  ),
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.music_note_rounded, color: Color(0xFF00F0FF), size: 18),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        "TikTok",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => _openUrl('https://www.instagram.com/maone_art'),
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFFEC4899).withOpacity(0.55)),
+                                  ),
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.camera_alt_rounded, color: Color(0xFFEC4899), size: 18),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        "Instagram",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        InkWell(
+                          onTap: () => _openUrl('https://maoneart.my.id'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.06),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white.withOpacity(0.14)),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.language_rounded, color: Colors.white70, size: 17),
+                                SizedBox(width: 8),
+                                Text(
+                                  "maoneart.my.id",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -278,15 +426,18 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _socialBadge(IconData icon, Color iconColor) {
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white.withOpacity(0.12),
+  Widget _socialBadge(IconData icon, Color iconColor, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withOpacity(0.12),
+        ),
+        child: Icon(icon, size: 16, color: iconColor),
       ),
-      child: Icon(icon, size: 16, color: iconColor),
     );
   }
 

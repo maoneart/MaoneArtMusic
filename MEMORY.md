@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.53+54 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.54+55 - 6 Desember 2026)
+- **Tautan Sosial Media TikTok & Instagram di Tentang Aplikasi (`AboutScreen` + `MainActivity.kt`)**: Menambahkan kartu **Ikuti & Hubungi MaoneArt** beserta badge interaktif untuk membuka langsung **TikTok (`https://www.tiktok.com/@maoneart`)**, **Instagram (`https://www.instagram.com/maone_art`)**, GitHub, dan `maoneart.my.id` melalui `openUrl` (`Intent.ACTION_VIEW`).
+
+### (v1.0.53+54 - 6 Desember 2026)
 - **Saklar Lagu (Cover) ⇄ Video Langsung di Player (`PlayerScreen`)**: Menambahkan pill saklar `Lagu | Video` di atas Cover Artwork pada `PlayerScreen` untuk langsung berpindah ke pemutaran video `media_kit` di detik yang sama dan kembali melanjutkan audio musik secara mulus.
 
 ### (v1.0.52+53 - 6 Desember 2026)

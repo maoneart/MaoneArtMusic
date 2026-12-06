@@ -256,76 +256,46 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         : _buildMainArtwork(context, song),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
-          // Song Title & Artist Info Box with Star/Playlist, Offline Download & Favorite
-          GlassContainer(
-            borderRadius: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            border: Border.all(
-              color: Colors.white.withOpacity(0.18),
-              width: 1.0,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withOpacity(0.14),
-                Colors.white.withOpacity(0.05),
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.3),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        song.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: Colors.white,
-                        ),
+          // Apple Music Style Left-Aligned Title, Artist & Clean Action Pills
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: Colors.white,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${song.artist} • ${song.album}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white.withOpacity(0.72),
-                        ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${song.artist} • ${song.album}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white.withOpacity(0.72),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-
-                // Offline Download Button
-                _buildOfflineDownloadButton(song),
-
-                // Add to Playlist (Star Button)
-                _buildStarPlaylistButton(song),
-
-                // Favorite Heart Button
-                _buildFavoriteButton(song),
-
-                if (playerState.errorMessage != null) _buildRetryButton(song),
-              ],
-            ),
+              ),
+              _buildOfflineDownloadButton(song),
+              _buildStarPlaylistButton(song),
+              _buildFavoriteButton(song),
+              if (playerState.errorMessage != null) _buildRetryButton(song),
+            ],
           ),
 
           const SizedBox(height: 16),
@@ -899,58 +869,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   Widget _buildMainArtwork(BuildContext context, dynamic song) {
     final playerState = ref.watch(playerProvider);
-    final artworkWidth = MediaQuery.of(context).size.width * 0.74;
+    final artworkWidth = MediaQuery.of(context).size.width * 0.82;
 
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Hero(
-            tag: 'player_artwork',
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.18),
-                  width: 1.2,
+      child: AnimatedScale(
+        scale: playerState.isPlaying ? 1.0 : 0.88,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        child: Hero(
+          tag: 'player_artwork',
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(playerState.isPlaying ? 0.50 : 0.30),
+                  blurRadius: playerState.isPlaying ? 36 : 18,
+                  spreadRadius: playerState.isPlaying ? 2 : 0,
+                  offset: const Offset(0, 14),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: MaoneArtTheme.primaryCyan.withOpacity(0.35),
-                    blurRadius: 36,
-                    spreadRadius: 4,
-                    offset: const Offset(0, 8),
-                  ),
-                  BoxShadow(
-                    color: MaoneArtTheme.primaryPurple.withOpacity(0.25),
-                    blurRadius: 48,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              child: AppArtwork(
-                artworkUrl: song.artworkUrl,
-                width: artworkWidth,
-                height: artworkWidth,
-                borderRadius: 26,
-                iconSize: 80,
-              ),
+              ],
+            ),
+            child: AppArtwork(
+              artworkUrl: song.artworkUrl,
+              width: artworkWidth,
+              height: artworkWidth,
+              borderRadius: 14,
+              iconSize: 80,
             ),
           ),
-          const SizedBox(height: 16),
-          // Ambient Neon Visualizer Strip beneath artwork
-          SizedBox(
-            width: artworkWidth,
-            height: 22,
-            child: NeonMiniVisualizerStrip(
-              isPlaying: playerState.isPlaying,
-              position: playerState.position,
-              barCount: 22,
-              height: 22,
-              glowColor: MaoneArtTheme.primaryCyan,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1244,7 +1192,7 @@ class _AnimatedPlayButtonState extends State<_AnimatedPlayButton> {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = widget.size * 0.58;
+    final iconSize = widget.size * 0.76;
 
     return GestureDetector(
       onTapDown: (_) {
@@ -1258,52 +1206,30 @@ class _AnimatedPlayButtonState extends State<_AnimatedPlayButton> {
       },
       onTap: widget.onTap,
       child: AnimatedScale(
-        scale: _isPressed ? 0.92 : 1.0,
+        scale: _isPressed ? 0.88 : 1.0,
         duration: const Duration(milliseconds: 130),
         curve: Curves.easeOutCubic,
-        child: Container(
+        child: SizedBox(
           width: widget.size,
           height: widget.size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [MaoneArtTheme.primaryCyan, MaoneArtTheme.primaryPurple],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: MaoneArtTheme.primaryCyan.withOpacity(0.42),
-                blurRadius: 22,
-                spreadRadius: 3,
-                offset: const Offset(0, 4),
-              ),
-              if (widget.isPlaying)
-                BoxShadow(
-                  color: MaoneArtTheme.primaryPurple.withOpacity(0.35),
-                  blurRadius: 32,
-                  spreadRadius: 2,
-                ),
-            ],
-          ),
           child: Center(
             child: widget.isLoading
                 ? SizedBox(
-                    width: widget.size * 0.4,
-                    height: widget.size * 0.4,
+                    width: widget.size * 0.44,
+                    height: widget.size * 0.44,
                     child: const CircularProgressIndicator(
                       strokeWidth: 3,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   )
                 : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 180),
                     transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
                     child: Icon(
                       widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                       key: ValueKey<bool>(widget.isPlaying),
                       size: iconSize,
-                      color: Colors.black,
+                      color: Colors.white,
                     ),
                   ),
           ),

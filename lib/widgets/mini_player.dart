@@ -43,24 +43,24 @@ class MiniPlayer extends ConsumerWidget {
           }
         },
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(28),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(28),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    const Color(0xFF1E242B).withOpacity(0.85),
-                    const Color(0xFF101418).withOpacity(0.92),
+                    const Color(0xFF141820).withOpacity(0.90),
+                    const Color(0xFF0A0D12).withOpacity(0.95),
                   ],
                 ),
                 border: Border.all(
                   color: playerState.isPlaying
-                      ? MaoneArtTheme.primaryCyan.withOpacity(0.35)
-                      : Colors.white.withOpacity(0.12),
+                      ? MaoneArtTheme.primaryCyan.withOpacity(0.45)
+                      : Colors.white.withOpacity(0.14),
                   width: 1.0,
                 ),
                 boxShadow: [
@@ -90,7 +90,7 @@ class MiniPlayer extends ConsumerWidget {
                             artworkUrl: song.artworkUrl,
                             width: 44,
                             height: 44,
-                            borderRadius: 10,
+                            borderRadius: 22,
                           ),
                         ),
                         const SizedBox(width: 12),

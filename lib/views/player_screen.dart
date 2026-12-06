@@ -134,6 +134,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         "⚡ OFFLINE (0s DELAY)",
                         style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: MaoneArtTheme.spotifyGreenBright),
                       ),
+                    )
+                  else
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: MaoneArtTheme.primaryCyan.withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: MaoneArtTheme.primaryCyan.withOpacity(0.45), width: 0.8),
+                      ),
+                      child: const Text(
+                        "● LIVE STREAM",
+                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: MaoneArtTheme.primaryCyan, letterSpacing: 0.6),
+                      ),
                     ),
                 ],
               ),

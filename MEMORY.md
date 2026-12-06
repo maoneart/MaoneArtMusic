@@ -1,7 +1,14 @@
 # Project Memory — MaoneArt Music (`/sdcard/www/MaoneArtMusic`)
 
 > **Flutter Glassmorphic Music Streaming Client**  
-> **Terakhir diperbarui**: 5 November 2026
+> **Terakhir diperbarui**: 6 Desember 2026
+
+---
+
+## 🚀 Update Terbaru (v1.0.15+16 - 6 Desember 2026)
+- **Live Stream Music 24/7 Channels**: Menambahkan section stasiun radio live stream instan ala Auvalys di `HomeScreen` (*Lo-Fi Chill Live*, *Indo Pop Radio*, *Acoustic Café*, *DJ & Remix Live*, *Focus Beats*) yang terhubung langsung ke pencarian & antrean kontinu `PlayerProvider` tanpa menyentuh engine pemutar yang terkunci.
+- **Dynamic Capsule Mini-Player & Live Stream Badge**: Memoles `MiniPlayer` menjadi kapsul membulat ala Dynamic Island (`BorderRadius.circular(28)`) dan menambahkan badge `● LIVE STREAM` di `PlayerScreen`.
+- **Versi**: Naik ke `1.0.15+16` di `pubspec.yaml`.
 
 ---
 

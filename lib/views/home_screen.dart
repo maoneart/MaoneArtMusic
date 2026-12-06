@@ -77,7 +77,7 @@ class HomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                "Streaming & Tangga Lagu Bebas Iklan",
+                                "Live Stream & Audio Engine Bebas Iklan",
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.white.withOpacity(0.6),
@@ -335,6 +335,92 @@ class HomeScreen extends ConsumerWidget {
                 ),
 
                 const SizedBox(height: 16),
+
+                // Auvalys-style Live Stream Music Channels
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Colors.redAccent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        "Live Stream Music 24/7",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    children: [
+                      _buildLiveStreamCard(
+                        context,
+                        ref,
+                        title: "Lo-Fi Chill Live",
+                        subtitle: "Santai & Belajar",
+                        query: "lofi hip hop chill beats",
+                        colors: [const Color(0xFF1E1B4B), const Color(0xFF312E81)],
+                        icon: Icons.headphones_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _buildLiveStreamCard(
+                        context,
+                        ref,
+                        title: "Indo Pop Radio",
+                        subtitle: "Hits Nusantara",
+                        query: "lagu pop indonesia hits terbaru",
+                        colors: [const Color(0xFF4C0519), const Color(0xFF881337)],
+                        icon: Icons.radio_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _buildLiveStreamCard(
+                        context,
+                        ref,
+                        title: "Acoustic Café",
+                        subtitle: "Kopi & Akustik",
+                        query: "acoustic chill coffee shop music",
+                        colors: [const Color(0xFF064E3B), const Color(0xFF047857)],
+                        icon: Icons.music_note_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _buildLiveStreamCard(
+                        context,
+                        ref,
+                        title: "DJ & Remix Live",
+                        subtitle: "Bass & Energi",
+                        query: "dj remix viral indonesia",
+                        colors: [const Color(0xFF0C4A6E), const Color(0xFF0369A1)],
+                        icon: Icons.equalizer_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _buildLiveStreamCard(
+                        context,
+                        ref,
+                        title: "Focus Beats",
+                        subtitle: "Coding & Kerja",
+                        query: "deep focus synthwave instrumental",
+                        colors: [const Color(0xFF1F2937), const Color(0xFF111827)],
+                        icon: Icons.bolt_rounded,
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
 
                 // Spotify Top Charts Horizontal Cards
                 Padding(
@@ -604,6 +690,113 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveStreamCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required String title,
+    required String subtitle,
+    required String query,
+    required List<Color> colors,
+    required IconData icon,
+  }) {
+    return GestureDetector(
+      onTap: () async {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Menghubungkan ke $title..."),
+            duration: const Duration(seconds: 2),
+            backgroundColor: const Color(0xFF141927),
+          ),
+        );
+        final mProv = ref.read(musicProvider);
+        await mProv.search(query);
+        final results = mProv.searchResults;
+        if (results.isNotEmpty) {
+          ref.read(playerProvider).playSong(results.first, newQueue: results, index: 0);
+          if (context.mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const PlayerScreen()),
+            );
+          }
+        }
+      },
+      child: Container(
+        width: 148,
+        height: 112,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            colors: colors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: Colors.white.withOpacity(0.16), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.35),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon, color: Colors.white, size: 20),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    "LIVE",
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.white.withOpacity(0.75),
+                  ),
                 ),
               ],
             ),

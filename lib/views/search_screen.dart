@@ -178,6 +178,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             child: TextField(
                               controller: _searchController,
                               autofocus: false,
+                              maxLines: 1,
+                              keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.search,
                               style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 15),
                               decoration: InputDecoration(
@@ -185,7 +187,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 hintStyle: TextStyle(color: MaoneArtTheme.textSecondary(context), fontSize: 15),
                                 border: InputBorder.none,
                                 isDense: true,
-                                contentPadding: EdgeInsets.zero,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 8),
                                 suffixIcon: _searchController.text.isNotEmpty
                                     ? IconButton(
                                         icon: Icon(Icons.cancel_rounded, size: 18, color: MaoneArtTheme.textSecondary(context)),
@@ -197,6 +199,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     : null,
                               ),
                               onChanged: (val) {
+                                if (val.contains('\n')) {
+                                  final clean = val.replaceAll('\n', '').replaceAll('*', '').trim();
+                                  FocusScope.of(context).unfocus();
+                                  _triggerSearch(clean);
+                                  return;
+                                }
                                 final clean = val.replaceAll('*', '');
                                 ref.read(musicProvider).onSearchQueryChanged(clean);
                               },

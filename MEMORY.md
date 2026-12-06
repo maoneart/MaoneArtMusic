@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.18+19 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.19+20 - 6 Desember 2026)
+- **Fix Search Box Single-Line & Enter Submit**: Menambahkan `maxLines: 1`, `keyboardType: TextInputType.text`, `contentPadding` simetris, serta deteksi `\n` di `onChanged` pada `SearchScreen` dan `VideoStreamScreen` agar menekan Enter/Search di keyboard langsung mengeksekusi pencarian (tidak turun baris).
+
+### (v1.0.18+19 - 6 Desember 2026)
 - **Fix Landscape Video Playback**: Menambahkan `GlobalKey` pada `IndexedStack` di `main.dart` agar state `VideoStreamScreen` dan `VideoPlayerController` tidak ter-dispose saat rotasi layar ke Landscape, serta menambahkan tata letak **Landscape Split-View** (pemutar video di kiri, daftar video di kanan) dan orientasi otomatis pada mode Fullscreen.
 
 ### (v1.0.17+18 - 6 Desember 2026)

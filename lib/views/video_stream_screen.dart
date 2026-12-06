@@ -213,6 +213,8 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                                 Expanded(
                                   child: TextField(
                                     controller: _searchController,
+                                    maxLines: 1,
+                                    keyboardType: TextInputType.text,
                                     textInputAction: TextInputAction.search,
                                     style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 13.5),
                                     decoration: InputDecoration(
@@ -220,9 +222,18 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                                       hintStyle: TextStyle(color: MaoneArtTheme.textSecondary(context), fontSize: 13.5),
                                       border: InputBorder.none,
                                       isDense: true,
-                                      contentPadding: EdgeInsets.zero,
+                                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
                                     ),
+                                    onChanged: (val) {
+                                      if (val.contains('\n')) {
+                                        final clean = val.replaceAll('\n', '').trim();
+                                        _searchController.text = clean;
+                                        FocusScope.of(context).unfocus();
+                                        if (clean.isNotEmpty) _loadVideos(clean);
+                                      }
+                                    },
                                     onSubmitted: (val) {
+                                      FocusScope.of(context).unfocus();
                                       if (val.trim().isNotEmpty) _loadVideos(val.trim());
                                     },
                                   ),
@@ -303,6 +314,8 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
+                              maxLines: 1,
+                              keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.search,
                               style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 14.5),
                               decoration: InputDecoration(
@@ -310,7 +323,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                                 hintStyle: TextStyle(color: MaoneArtTheme.textSecondary(context), fontSize: 14.5),
                                 border: InputBorder.none,
                                 isDense: true,
-                                contentPadding: EdgeInsets.zero,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 8),
                                 suffixIcon: _searchController.text.isNotEmpty
                                     ? IconButton(
                                         icon: Icon(Icons.cancel_rounded, size: 18, color: MaoneArtTheme.textSecondary(context)),
@@ -321,7 +334,16 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> {
                                       )
                                     : null,
                               ),
+                              onChanged: (val) {
+                                if (val.contains('\n')) {
+                                  final clean = val.replaceAll('\n', '').trim();
+                                  _searchController.text = clean;
+                                  FocusScope.of(context).unfocus();
+                                  if (clean.isNotEmpty) _loadVideos(clean);
+                                }
+                              },
                               onSubmitted: (val) {
+                                FocusScope.of(context).unfocus();
                                 if (val.trim().isNotEmpty) {
                                   _loadVideos(val.trim());
                                 }

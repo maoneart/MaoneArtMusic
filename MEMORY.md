@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.56+57 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.57+58 - 6 Desember 2026)
+- **Cleanup Saklar Video di `PlayerScreen`**: Menghapus saklar `Lagu | Video` dan pemutar ganda di `PlayerScreen` agar pemutar musik, lirik, dan karaoke kembali murni 100% bebas bentrok suara; pemutaran video tetap eksklusif di tab `Video`.
+
+### (v1.0.56+57 - 6 Desember 2026)
 - **Provider Lirik ala BetterLyrics (`KuGou` + `NetEase`)**: Menambahkan `_fetchKuGouLyrics` (`lyrics.kugou.com`) dan `_fetchNetEaseLyrics` (`music.163.com`) secara paralel bersama LRCLIB, SimpMusic API, YouTube Music InnerTube, Lyrics.ovh, dan YouTube Closed Captions.
 - **Fix Multi-Video Candidate Failover di Saklar `Lagu ⇄ Video` (`PlayerScreen`) & Auto-WebView Fallback (`VideoStreamScreen`)**: Jika `song.youtubeId` berupa audio/topic track yang gagal dimuat sebagai video, otomatis mencari video musik resmi (`official video`); serta di `VideoStreamScreen`, jika seluruh opsi `media_kit` gagal, otomatis failover ke YouTube Embed WebView.
 

@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.42+43 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.43+44 - 6 Desember 2026)
+- **Local HTTP Video Proxy + `.m3u8` Rewriter + Client Stack `yt-dlp` (`YoutubeVideoService`)**:
+  - Menambahkan `_LocalVideoProxy` (`127.0.0.1`) untuk menyalurkan semua request video HD `720p`/`1080p`, audio, redirect CDN, serta segmen `.m3u8` dengan `User-Agent` & headers asli klien (`visionOs`, `tvDowngraded`, `android`, `safari`) agar tidak terkena blokir 403 dari ExoPlayer.
+
+### (v1.0.42+43 - 6 Desember 2026)
 - **Redesign Tampilan Lirik & Mode Karaoke (`SyncedLyricsView` + `PlayerScreen`)**:
   - Menghilangkan kotak border cyan kaku pada `SyncedLyricsView`, menggantinya dengan desain Apple Music style rata kiri bersih, `ShaderMask` fade atas-bawah, tinggi baris `68px`, dan `AnimatedDefaultTextStyle` tegas (`22px` bold putih aktif, redup halus untuk baris lain).
   - Merapikan header Karaoke di `PlayerScreen` (`Karaoke` + badge `MINUS-ONE` + pill `Vokal Asli` satu baris tanpa banner bertumpuk sehingga area lirik jauh lebih luas).

@@ -1,5 +1,139 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+
+class _ProxyEntry {
+  final Uri target;
+  final Map<String, String> headers;
+  const _ProxyEntry(this.target, this.headers);
+}
+
+/// Local HTTP stream proxy (yt-dlp / NewPipe style):
+/// Preserves exact client User-Agent & headers across ExoPlayer redirects,
+/// Range chunks, and HLS (.m3u8) sub-playlists/segments so 720p/1080p don't 403.
+class _LocalVideoProxy {
+  static final _LocalVideoProxy instance = _LocalVideoProxy._();
+  _LocalVideoProxy._();
+
+  HttpServer? _server;
+  int _port = 0;
+  int _seq = 0;
+  final Map<String, _ProxyEntry> _entries = {};
+  final HttpClient _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 10);
+
+  Future<void> ensureStarted() async {
+    if (_server != null) return;
+    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    _port = _server!.port;
+    _server!.listen(_handleRequest, onError: (_) {});
+  }
+
+  Uri register(Uri target, Map<String, String> headers, {bool isHls = false}) {
+    if (_entries.length > 240) {
+      final keysToDrop = _entries.keys.take(80).toList();
+      for (final k in keysToDrop) {
+        _entries.remove(k);
+      }
+    }
+    final token = 'v${++_seq}_${DateTime.now().millisecondsSinceEpoch}';
+    _entries[token] = _ProxyEntry(target, headers);
+    final ext = isHls ? '.m3u8' : '.mp4';
+    return Uri.parse('http://127.0.0.1:$_port/stream$ext?t=$token');
+  }
+
+  Future<void> _handleRequest(HttpRequest req) async {
+    final res = req.response;
+    try {
+      final token = req.uri.queryParameters['t'];
+      final entry = token != null ? _entries[token] : null;
+      if (entry == null) {
+        res.statusCode = HttpStatus.notFound;
+        await res.close();
+        return;
+      }
+
+      final upstreamReq = await _http.openUrl(req.method, entry.target);
+      upstreamReq.followRedirects = true;
+      upstreamReq.maxRedirects = 6;
+      // Clear default dart:io User-Agent so exact client User-Agent applies
+      upstreamReq.headers.removeAll(HttpHeaders.userAgentHeader);
+      entry.headers.forEach((k, v) {
+        if (k.toLowerCase() != 'connection' && k.toLowerCase() != 'host') {
+          upstreamReq.headers.set(k, v);
+        }
+      });
+      final range = req.headers.value(HttpHeaders.rangeHeader);
+      if (range != null && range.isNotEmpty) {
+        upstreamReq.headers.set(HttpHeaders.rangeHeader, range);
+      }
+
+      final upstreamRes = await upstreamReq.close();
+      final ct = upstreamRes.headers.contentType?.mimeType.toLowerCase() ?? '';
+      final isPlaylist = ct.contains('mpegurl') ||
+          req.uri.path.endsWith('.m3u8') ||
+          entry.target.path.endsWith('.m3u8');
+
+      if (isPlaylist && upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300) {
+        final body = await utf8.decodeStream(upstreamRes);
+        final rewritten = _rewriteM3u8(body, entry.target, entry.headers);
+        final bytes = utf8.encode(rewritten);
+        res.statusCode = upstreamRes.statusCode;
+        res.headers.set(HttpHeaders.contentTypeHeader, 'application/vnd.apple.mpegurl; charset=utf-8');
+        res.headers.contentLength = bytes.length;
+        res.add(bytes);
+        await res.close();
+        return;
+      }
+
+      res.statusCode = upstreamRes.statusCode;
+      final copyHeaders = [
+        HttpHeaders.contentTypeHeader,
+        HttpHeaders.contentLengthHeader,
+        HttpHeaders.contentRangeHeader,
+        HttpHeaders.acceptRangesHeader,
+      ];
+      for (final h in copyHeaders) {
+        final val = upstreamRes.headers.value(h);
+        if (val != null) res.headers.set(h, val);
+      }
+      await upstreamRes.pipe(res);
+    } catch (_) {
+      try {
+        res.statusCode = HttpStatus.badGateway;
+        await res.close();
+      } catch (_) {}
+    }
+  }
+
+  String _rewriteM3u8(String content, Uri baseUrl, Map<String, String> headers) {
+    final lines = const LineSplitter().convert(content);
+    final out = StringBuffer();
+    final uriAttrRe = RegExp(r'URI="([^"]+)"');
+
+    for (final line in lines) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) {
+        out.writeln(line);
+      } else if (trimmed.startsWith('#')) {
+        final replaced = line.replaceAllMapped(uriAttrRe, (m) {
+          final raw = m.group(1)!;
+          final resolved = baseUrl.resolve(raw);
+          final subHls = resolved.path.contains('.m3u8') || resolved.path.contains('playlist');
+          final proxied = register(resolved, headers, isHls: subHls);
+          return 'URI="$proxied"';
+        });
+        out.writeln(replaced);
+      } else {
+        final resolved = baseUrl.resolve(trimmed);
+        final subHls = resolved.path.contains('.m3u8') || resolved.path.contains('playlist');
+        final proxied = register(resolved, headers, isHls: subHls);
+        out.writeln(proxied.toString());
+      }
+    }
+    return out.toString();
+  }
+}
 
 class VideoStreamItem {
   final String id;
@@ -72,17 +206,19 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Query all 3 tokenless clients in parallel for fastest & highest HD reliability
+  // yt-dlp 2026 client stack: visionOs (no-JS) + tvDowngraded + android + safari
   static const List<YoutubeApiClient> _videoClients = [
     YoutubeApiClient.visionOs,
+    YoutubeApiClient.tvDowngraded,
     YoutubeApiClient.android,
-    YoutubeApiClient.tv,
+    YoutubeApiClient.safari,
   ];
 
   String _clientTag(YoutubeApiClient client) {
     if (identical(client, YoutubeApiClient.visionOs)) return 'vos';
+    if (identical(client, YoutubeApiClient.tvDowngraded)) return 'tvd';
     if (identical(client, YoutubeApiClient.android)) return 'and';
-    if (identical(client, YoutubeApiClient.tv)) return 'tv';
+    if (identical(client, YoutubeApiClient.safari)) return 'saf';
     return 'yt';
   }
 
@@ -282,17 +418,34 @@ class YoutubeVideoService {
       return sourceRank(a).compareTo(sourceRank(b));
     });
 
-    // Quick-probe the default candidate to verify reachability (does not block fallback)
-    final defaultOpt = allOptions.firstWhere(
-      (o) => o.height == 720,
-      orElse: () => allOptions.firstWhere((o) => o.height <= 720, orElse: () => allOptions.first),
-    );
-    await _probeUrl(defaultOpt.url, defaultOpt.headers ?? primaryHeaders);
+    // Route streams through _LocalVideoProxy so ExoPlayer keeps exact client headers & HLS segments
+    await _LocalVideoProxy.instance.ensureStarted();
+    final proxiedOptions = allOptions.map((o) {
+      final hdrs = o.headers ?? primaryHeaders;
+      final isHls = o.sourceTag.endsWith('_hls');
+      final proxiedVideoUrl = _LocalVideoProxy.instance.register(o.url, hdrs, isHls: isHls);
+      final proxiedAudio = o.audioUrl != null
+          ? _LocalVideoProxy.instance.register(o.audioUrl!, hdrs, isHls: false)
+          : null;
+      return VideoQualityOption(
+        label: o.label,
+        height: o.height,
+        url: proxiedVideoUrl,
+        audioUrl: proxiedAudio,
+        isMuxed: o.isMuxed,
+        headers: const {},
+        sourceTag: o.sourceTag,
+      );
+    }).toList();
+
+    final proxiedPrimaryAudio = primaryAudioUrl != null
+        ? _LocalVideoProxy.instance.register(primaryAudioUrl, primaryHeaders, isHls: false)
+        : null;
 
     return VideoStreamBundle(
-      options: allOptions,
-      audioUrl: primaryAudioUrl,
-      headers: primaryHeaders,
+      options: proxiedOptions,
+      audioUrl: proxiedPrimaryAudio,
+      headers: const {},
     );
   }
 }

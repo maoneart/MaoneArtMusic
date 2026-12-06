@@ -5,7 +5,11 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.40+41 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.41+42 - 6 Desember 2026)
+- **Upgrade Video HD 720p/1080p Multi-Client Parallel (`YoutubeVideoService` + `VideoStreamScreen`)**: Mengambil manifest dari `[visionOs, android, tv]` secara paralel (`Future.wait`), menyimpan pasangan `audioUrl` & `headers` per opsi kualitas agar 720p/1080p bisa failover lintas klien sebelum turun ke 360p, serta menambahkan `VideoPlayerOptions(mixWithOthers: true)` agar tidak berebut AudioFocus dengan `AudioPlayer`.
+- **Redesign Header Lirik & Karaoke (`PlayerScreen`)**: Mengganti layout header `_buildLyricsView` dengan `Expanded` + badge `"SINKRON"` ringkas + tombol tutup 28px agar tombol Karaoke & Close tidak pernah meluap keluar kartu.
+
+### (v1.0.40+41 - 6 Desember 2026)
 - **Fallback Lirik Subtitle/CC YouTube (`getSongLyrics`)**: Menambahkan ekstraksi otomatis YouTube Closed Captions (`_yt.videos.closedCaptions`) ke format `.lrc` tersinkronisasi untuk lagu-lagu baru/official yang belum masuk ke database LRCLIB maupun Lyrics.ovh.
 - **Smooth Scroll Pengaturan**: Memasukkan `MaoneArtTopHeader` ke dalam `SingleChildScrollView` di `SettingsScreen` sehingga header ikut ter-scroll mulus tanpa garis potong di tengah layar.
 

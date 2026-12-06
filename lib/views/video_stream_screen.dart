@@ -166,18 +166,20 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       final vCtrl = VideoPlayerController.networkUrl(
         option.url,
         httpHeaders: headersToUse,
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
       AudioPlayer? aPlayer;
       try {
-        await vCtrl.initialize().timeout(const Duration(seconds: 8));
+        await vCtrl.initialize().timeout(const Duration(seconds: 12));
 
-        if (!option.isMuxed && bundle.audioUrl != null) {
+        final optAudioUrl = option.audioUrl ?? bundle.audioUrl;
+        if (!option.isMuxed && optAudioUrl != null) {
           aPlayer = AudioPlayer();
           await aPlayer
               .setAudioSource(
-                AudioSource.uri(bundle.audioUrl!, headers: headersToUse),
+                AudioSource.uri(optAudioUrl, headers: headersToUse),
               )
-              .timeout(const Duration(seconds: 8));
+              .timeout(const Duration(seconds: 12));
           await vCtrl.setVolume(0.0);
         } else {
           await vCtrl.setVolume(1.0);
@@ -228,12 +230,15 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
         } catch (_) {}
       }
 
-      // Auto-fallback to another untried quality/source (preferring muxed, never looping)
+      // Auto-fallback: try same resolution from another client/source first, then muxed/lower
       final fallbacks = bundle.options
           .where((o) => !attempted.contains(o.uniqueKey))
           .toList();
       if (fallbacks.isNotEmpty) {
-        final nextOpt = fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
+        final sameHeight = fallbacks.where((o) => o.height == option.height).toList();
+        final nextOpt = sameHeight.isNotEmpty
+            ? sameHeight.first
+            : fallbacks.firstWhere((o) => o.isMuxed, orElse: () => fallbacks.first);
         await _startWithQuality(nextOpt, startAt: startAt, triedKeys: attempted);
         return;
       }
@@ -329,7 +334,13 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                   ),
                 ),
                 const SizedBox(height: 10),
-                ...bundle.options.map((opt) {
+                ...(() {
+                  final Map<String, VideoQualityOption> uniqueByLabel = {};
+                  for (final o in bundle.options) {
+                    uniqueByLabel.putIfAbsent(o.label, () => o);
+                  }
+                  return uniqueByLabel.values;
+                })().map((opt) {
                   final isSel = _selectedQuality?.label == opt.label;
                   final accent = MaoneArtTheme.accent(ctx);
                   return ListTile(

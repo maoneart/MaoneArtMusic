@@ -25,6 +25,7 @@ class VideoQualityOption {
   final String label; // e.g. "1080p", "720p", "480p", "360p"
   final int height;
   final Uri url;
+  final Uri? audioUrl;
   final bool isMuxed;
   final Map<String, String>? headers;
   final String sourceTag;
@@ -33,6 +34,7 @@ class VideoQualityOption {
     required this.label,
     required this.height,
     required this.url,
+    this.audioUrl,
     required this.isMuxed,
     this.headers,
     this.sourceTag = 'mp4',
@@ -70,11 +72,19 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Tokenless anti-throttle clients (visionOs first, same as locked audio engine)
+  // Query all 3 tokenless clients in parallel for fastest & highest HD reliability
   static const List<YoutubeApiClient> _videoClients = [
     YoutubeApiClient.visionOs,
     YoutubeApiClient.android,
+    YoutubeApiClient.tv,
   ];
+
+  String _clientTag(YoutubeApiClient client) {
+    if (identical(client, YoutubeApiClient.visionOs)) return 'vos';
+    if (identical(client, YoutubeApiClient.android)) return 'and';
+    if (identical(client, YoutubeApiClient.tv)) return 'tv';
+    return 'yt';
+  }
 
   Future<bool> _probeUrl(Uri url, Map<String, String> headers) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
@@ -131,181 +141,158 @@ class YoutubeVideoService {
   }
 
   Future<VideoStreamBundle?> resolveStreamBundle(String videoId) async {
-    VideoStreamBundle? fallbackBundle;
+    final List<VideoQualityOption> allOptions = [];
+    final Set<String> seenKeys = {};
+    Uri? primaryAudioUrl;
+    Map<String, String> primaryHeaders = const {};
 
-    for (final client in _videoClients) {
-      try {
-        final manifest = await _yt.videos.streams
-            .getManifest(
-              videoId,
-              ytClients: [client],
-              requireWatchPage: false,
-            )
-            .timeout(const Duration(seconds: 10));
+    // Fetch manifests from all clients concurrently (fast, ~3-6s total)
+    final results = await Future.wait(
+      _videoClients.map((client) async {
+        try {
+          final manifest = await _yt.videos.streams
+              .getManifest(
+                videoId,
+                ytClients: [client],
+                requireWatchPage: false,
+              )
+              .timeout(const Duration(seconds: 7));
 
-        final ua = client.payload['context']?['client']?['userAgent'];
-        final headers = <String, String>{
-          if (ua is String) 'User-Agent': ua,
-          'Accept': '*/*',
-          for (final entry in client.headers.entries)
-            if (entry.key.toLowerCase() != 'connection') entry.key: '${entry.value}',
-        };
+          final ua = client.payload['context']?['client']?['userAgent'];
+          final headers = <String, String>{
+            if (ua is String) 'User-Agent': ua,
+            'Accept': '*/*',
+            for (final entry in client.headers.entries)
+              if (entry.key.toLowerCase() != 'connection') entry.key: '${entry.value}',
+          };
 
-        // Pick best compatible AAC/M4A audio for adaptive HD streams
-        Uri? audioUrl;
-        final audios = manifest.audioOnly.toList();
-        if (audios.isNotEmpty) {
-          audios.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-          final aac = audios.firstWhere(
-            (a) => a.audioCodec.toLowerCase().contains('mp4a') || a.container.name.toLowerCase() == 'mp4',
-            orElse: () => audios.first,
-          );
-          audioUrl = aac.url;
-        }
-
-        final List<VideoQualityOption> rawOptions = [];
-        final Set<String> seenKeys = {};
-
-        void addOpt(VideoQualityOption opt) {
-          if (seenKeys.add(opt.uniqueKey)) {
-            rawOptions.add(opt);
+          // Pick best compatible AAC/M4A audio for adaptive HD streams
+          Uri? audioUrl;
+          final audios = manifest.audioOnly.toList();
+          if (audios.isNotEmpty) {
+            audios.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+            final aac = audios.firstWhere(
+              (a) => a.audioCodec.toLowerCase().contains('mp4a') || a.container.name.toLowerCase() == 'mp4',
+              orElse: () => audios.first,
+            );
+            audioUrl = aac.url;
           }
-        }
 
-        // 1. Reliable single-URL muxed MP4 streams (360p/720p) - fastest startup & zero desync
-        for (final m in manifest.muxed) {
-          final h = m.videoResolution.height;
-          if (h >= 240 && h <= 1080) {
-            addOpt(VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: m.url,
-              isMuxed: true,
-              headers: headers,
-              sourceTag: 'muxed',
-            ));
-          }
-        }
+          final tag = _clientTag(client);
+          final List<VideoQualityOption> clientOpts = [];
 
-        // 2. Adaptive videoOnly H.264 (avc1) MP4 + AAC audioOnly (480p/720p/1080p)
-        if (audioUrl != null) {
-          final vOnly = manifest.videoOnly
-              .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
-              .toList();
-          vOnly.sort((a, b) {
-            final aAvc = a.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
-            final bAvc = b.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
-            if (aAvc != bAvc) return bAvc.compareTo(aAvc);
-            final aMp4 = a.container.name.toLowerCase() == 'mp4' ? 1 : 0;
-            final bMp4 = b.container.name.toLowerCase() == 'mp4' ? 1 : 0;
-            if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
-            return b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond);
-          });
-          for (final v in vOnly) {
-            final h = v.videoResolution.height;
-            if (h >= 360 && h <= 1080) {
-              addOpt(VideoQualityOption(
+          // 1. Reliable single-URL muxed MP4 streams
+          for (final m in manifest.muxed) {
+            final h = m.videoResolution.height;
+            if (h >= 240 && h <= 1080) {
+              clientOpts.add(VideoQualityOption(
                 label: '${h}p',
                 height: h,
-                url: v.url,
-                isMuxed: false,
+                url: m.url,
+                isMuxed: true,
                 headers: headers,
-                sourceTag: 'dash',
+                sourceTag: '${tag}_mux',
               ));
             }
           }
-        }
 
-        // 3. HLS streams fallback (prefer muxed HLS)
-        for (final hls in manifest.hls) {
-          if (hls is! VideoStreamInfo) continue;
-          final vHls = hls as VideoStreamInfo;
-          final hasAudio = hls is AudioStreamInfo;
-          if (!hasAudio && audioUrl == null) continue;
-          final h = vHls.videoResolution.height;
-          if (h >= 360 && h <= 1080) {
-            addOpt(VideoQualityOption(
-              label: '${h}p',
-              height: h,
-              url: hls.url,
-              isMuxed: hasAudio,
-              headers: headers,
-              sourceTag: 'hls',
-            ));
+          // 2. Adaptive videoOnly H.264 (avc1) MP4 + AAC audioOnly (reliable 480p/720p/1080p)
+          if (audioUrl != null) {
+            final vOnly = manifest.videoOnly
+                .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
+                .toList();
+            vOnly.sort((a, b) {
+              final aAvc = a.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
+              final bAvc = b.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
+              if (aAvc != bAvc) return bAvc.compareTo(aAvc);
+              final aMp4 = a.container.name.toLowerCase() == 'mp4' ? 1 : 0;
+              final bMp4 = b.container.name.toLowerCase() == 'mp4' ? 1 : 0;
+              if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
+              return b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond);
+            });
+            for (final v in vOnly) {
+              final h = v.videoResolution.height;
+              if (h >= 360 && h <= 1080) {
+                clientOpts.add(VideoQualityOption(
+                  label: '${h}p',
+                  height: h,
+                  url: v.url,
+                  audioUrl: audioUrl,
+                  isMuxed: false,
+                  headers: headers,
+                  sourceTag: '${tag}_dash',
+                ));
+              }
+            }
           }
-        }
 
-        if (rawOptions.isEmpty) continue;
-
-        // Sort: higher resolution first, and for equal resolution prefer muxed -> dash -> hls
-        int sourceRank(String tag) {
-          if (tag == 'muxed') return 0;
-          if (tag == 'dash') return 1;
-          return 2;
-        }
-
-        rawOptions.sort((a, b) {
-          final hCmp = b.height.compareTo(a.height);
-          if (hCmp != 0) return hCmp;
-          return sourceRank(a.sourceTag).compareTo(sourceRank(b.sourceTag));
-        });
-
-        // Keep unique labels for UI chip display while keeping muxed fallback if needed
-        final Map<String, VideoQualityOption> displayByLabel = {};
-        for (final o in rawOptions) {
-          displayByLabel.putIfAbsent(o.label, () => o);
-        }
-        // Ensure at least one muxed option exists at the end as emergency fallback
-        final muxedBackup = rawOptions.where((o) => o.isMuxed).toList();
-        final options = displayByLabel.values.toList();
-        for (final mb in muxedBackup) {
-          if (!options.any((o) => o.uniqueKey == mb.uniqueKey)) {
-            options.add(mb);
+          // 3. HLS streams
+          for (final hls in manifest.hls) {
+            if (hls is! VideoStreamInfo) continue;
+            final vHls = hls as VideoStreamInfo;
+            final hasAudio = hls is AudioStreamInfo;
+            if (!hasAudio && audioUrl == null) continue;
+            final h = vHls.videoResolution.height;
+            if (h >= 360 && h <= 1080) {
+              clientOpts.add(VideoQualityOption(
+                label: '${h}p',
+                height: h,
+                url: hls.url,
+                audioUrl: hasAudio ? null : audioUrl,
+                isMuxed: hasAudio,
+                headers: headers,
+                sourceTag: '${tag}_hls',
+              ));
+            }
           }
-        }
 
-        final bundle = VideoStreamBundle(
-          options: options,
-          audioUrl: audioUrl,
-          headers: headers,
-        );
-        fallbackBundle ??= bundle;
+          return (opts: clientOpts, audioUrl: audioUrl, headers: headers);
+        } catch (e) {
+          print('YoutubeVideoService resolve error (${client.toString()}): $e');
+          return null;
+        }
+      }),
+    );
 
-        // Verify both the default option URL AND audioUrl (if adaptive) are reachable
-        final testOpt = bundle.defaultOption;
-        Future<bool> checkReachable(Map<String, String> h) async {
-          final videoOk = await _probeUrl(testOpt.url, h);
-          if (!videoOk) return false;
-          if (!testOpt.isMuxed && audioUrl != null) {
-            return await _probeUrl(audioUrl, h);
-          }
-          return true;
+    for (final r in results) {
+      if (r == null) continue;
+      primaryAudioUrl ??= r.audioUrl;
+      if (primaryHeaders.isEmpty && r.headers.isNotEmpty) {
+        primaryHeaders = r.headers;
+      }
+      for (final opt in r.opts) {
+        if (seenKeys.add(opt.uniqueKey)) {
+          allOptions.add(opt);
         }
-
-        if (await checkReachable(headers)) {
-          return bundle;
-        }
-        // Retry probe with minimal headers (no User-Agent/custom headers)
-        if (await checkReachable(const {})) {
-          return VideoStreamBundle(
-            options: options
-                .map((o) => VideoQualityOption(
-                      label: o.label,
-                      height: o.height,
-                      url: o.url,
-                      isMuxed: o.isMuxed,
-                      headers: const {},
-                      sourceTag: o.sourceTag,
-                    ))
-                .toList(),
-            audioUrl: audioUrl,
-            headers: const {},
-          );
-        }
-      } catch (e) {
-        print('YoutubeVideoService resolve error (${client.toString()}): $e');
       }
     }
-    return fallbackBundle;
+
+    if (allOptions.isEmpty) return null;
+
+    int sourceRank(VideoQualityOption o) {
+      if (o.sourceTag.endsWith('_mux')) return 0;
+      if (o.sourceTag.endsWith('_hls') && o.isMuxed) return 1;
+      if (o.sourceTag.endsWith('_dash')) return 2;
+      return 3;
+    }
+
+    allOptions.sort((a, b) {
+      final hCmp = b.height.compareTo(a.height);
+      if (hCmp != 0) return hCmp;
+      return sourceRank(a).compareTo(sourceRank(b));
+    });
+
+    // Quick-probe the default candidate to verify reachability (does not block fallback)
+    final defaultOpt = allOptions.firstWhere(
+      (o) => o.height == 720,
+      orElse: () => allOptions.firstWhere((o) => o.height <= 720, orElse: () => allOptions.first),
+    );
+    await _probeUrl(defaultOpt.url, defaultOpt.headers ?? primaryHeaders);
+
+    return VideoStreamBundle(
+      options: allOptions,
+      audioUrl: primaryAudioUrl,
+      headers: primaryHeaders,
+    );
   }
 }

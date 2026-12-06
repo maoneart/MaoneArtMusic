@@ -1076,109 +1076,136 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget _buildLyricsView(PlayerStateNotifier playerState) {
     return GlassContainer(
       borderRadius: 24,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Text(
-                    "Lirik Lagu",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: MaoneArtTheme.primaryCyan),
-                  ),
-                  if (playerState.isSyncedLyrics) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: MaoneArtTheme.primaryCyan.withOpacity(0.18),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        "SINKRON OTOMATIS",
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: MaoneArtTheme.primaryCyan),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Karaoke Mode Toggle Pill
-                  InkWell(
-                    onTap: () async {
-                      final success = await ref.read(playerProvider).toggleKaraokeMode();
-                      if (!success && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            backgroundColor: Color(0xFF141927),
-                            behavior: SnackBarBehavior.floating,
-                            content: Text(
-                              "❌ Instrumen minus-one tidak ditemukan untuk lagu ini.",
-                              style: TextStyle(color: Colors.white),
-                            ),
-                            duration: Duration(seconds: 3),
-                          ),
-                        );
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: playerState.isKaraokeMode
-                            ? MaoneArtTheme.spotifyGreen.withOpacity(0.25)
-                            : Colors.white.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: playerState.isKaraokeMode
-                              ? MaoneArtTheme.spotifyGreenBright.withOpacity(0.6)
-                              : Colors.white24,
-                          width: 1,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        "Lirik Lagu",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (playerState.isSearchingKaraoke)
-                            const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: MaoneArtTheme.primaryCyan),
-                            )
-                          else
-                            Icon(
-                              playerState.isKaraokeMode ? Icons.mic : Icons.mic_none_outlined,
-                              color: playerState.isKaraokeMode
-                                  ? MaoneArtTheme.spotifyGreenBright
-                                  : Colors.white70,
-                              size: 14,
-                            ),
-                          const SizedBox(width: 4),
-                          Text(
-                            playerState.isKaraokeMode ? "Karaoke ON" : "Karaoke",
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: playerState.isKaraokeMode
-                                  ? MaoneArtTheme.spotifyGreenBright
-                                  : Colors.white,
-                            ),
+                    ),
+                    if (playerState.isSyncedLyrics) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFA243C).withOpacity(0.22),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: const Color(0xFFFA243C).withOpacity(0.45),
+                            width: 0.7,
                           ),
-                        ],
+                        ),
+                        child: const Text(
+                          "SINKRON",
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFFF6B81),
+                            letterSpacing: 0.3,
+                          ),
+                        ),
                       ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Karaoke Mode Toggle Pill (compact, never overflows)
+              InkWell(
+                onTap: () async {
+                  final success = await ref.read(playerProvider).toggleKaraokeMode();
+                  if (!success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        backgroundColor: Color(0xFF141927),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          "❌ Instrumen minus-one tidak ditemukan untuk lagu ini.",
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        duration: Duration(seconds: 3),
+                      ),
+                    );
+                  }
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: playerState.isKaraokeMode
+                        ? MaoneArtTheme.spotifyGreen.withOpacity(0.28)
+                        : Colors.white.withOpacity(0.10),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: playerState.isKaraokeMode
+                          ? MaoneArtTheme.spotifyGreenBright.withOpacity(0.7)
+                          : Colors.white24,
+                      width: 1,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                    onPressed: () => setState(() => _showLyrics = false),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (playerState.isSearchingKaraoke)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: MaoneArtTheme.primaryCyan,
+                          ),
+                        )
+                      else
+                        Icon(
+                          playerState.isKaraokeMode ? Icons.mic : Icons.mic_none_outlined,
+                          color: playerState.isKaraokeMode
+                              ? MaoneArtTheme.spotifyGreenBright
+                              : Colors.white70,
+                          size: 14,
+                        ),
+                      const SizedBox(width: 4),
+                      Text(
+                        playerState.isKaraokeMode ? "Karaoke ON" : "Karaoke",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: playerState.isKaraokeMode
+                              ? MaoneArtTheme.spotifyGreenBright
+                              : Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => setState(() => _showLyrics = false),
+                borderRadius: BorderRadius.circular(15),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close_rounded, color: Colors.white70, size: 17),
+                ),
               ),
             ],
           ),
@@ -1186,11 +1213,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           // Karaoke Active Banner / Searching Status
           if (playerState.isSearchingKaraoke)
             Container(
-              margin: const EdgeInsets.only(top: 8, bottom: 4),
+              margin: const EdgeInsets.only(top: 10, bottom: 2),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: MaoneArtTheme.primaryCyan.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: MaoneArtTheme.primaryCyan.withOpacity(0.35), width: 0.8),
               ),
               child: const Row(
@@ -1204,6 +1231,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   Expanded(
                     child: Text(
                       "Mencari instrumen minus-one di YouTube...",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, color: Colors.white),
                     ),
                   ),
@@ -1212,8 +1241,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             )
           else if (playerState.isKaraokeMode)
             Container(
-              margin: const EdgeInsets.only(top: 8, bottom: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(top: 10, bottom: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -1221,27 +1250,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     MaoneArtTheme.primaryCyan.withOpacity(0.12),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.5), width: 0.8),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.mic, color: MaoneArtTheme.spotifyGreenBright, size: 16),
+                  const Icon(Icons.mic, color: MaoneArtTheme.spotifyGreenBright, size: 15),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
                       "Mode Karaoke (Minus-One)",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   InkWell(
                     onTap: () => ref.read(playerProvider).toggleKaraokeMode(),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Text(
                         "Vokal Asli",
@@ -1253,7 +1285,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ),
             ),
 
-          const Divider(color: Colors.white24),
+          const SizedBox(height: 8),
+          const Divider(color: Colors.white12, height: 1),
+          const SizedBox(height: 6),
           Expanded(
             child: SyncedLyricsView(
               lyrics: playerState.parsedLyrics,

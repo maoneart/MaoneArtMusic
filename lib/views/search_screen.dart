@@ -194,9 +194,39 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     return Scaffold(
       body: SafeArea(
+        top: isLandscape,
         child: Column(
           children: [
-            if (!isLandscape) const MaoneArtTopHeader(),
+            if (!isLandscape)
+              MaoneArtTopHeader(
+                bottomChild: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Cari",
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.7,
+                            color: MaoneArtTheme.textPrimary(context),
+                          ),
+                        ),
+                        Text(
+                          "Temukan lagu, artis, dan album favoritmu",
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: MaoneArtTheme.textSecondary(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             // iOS Search Bar
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),

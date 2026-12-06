@@ -5,7 +5,10 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.37+38 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.38+39 - 6 Desember 2026)
+- **Full-Bleed Header di Video & Cari**: Menyelaraskan `VideoStreamScreen` dan `SearchScreen` dengan `MaoneArtTopHeader(bottomChild: ...)` + `SafeArea(top: isLandscape)` serta menambahkan judul **"Cari"** & subtitle **"Temukan lagu, artis, dan album favoritmu"** agar seragam dengan Koleksi & Pengaturan.
+
+### (v1.0.37+38 - 6 Desember 2026)
 - **Fix Video HD 720p & 1080p Playback (`YoutubeVideoService`)**: Mengubah prioritas klien ke `[android, tv, visionOs]` agar `videoOnly` H.264 (`avc1`) MP4 720p/1080p + `audioOnly` AAC (`mp4a`) dipilih pertama kali untuk `ExoPlayer`, disertai verifikasi HTTP probe ganda (URL video + `audioUrl`) sehingga kualitas 720p/1080p tidak lagi mentok jatuh ke 360p.
 - **Fullscreen Auto-Hide Controls (`_FullscreenVideoPlayer`)**: Judul, tombol play/pause/skip, dan progress bar otomatis tersembunyi setelah 3 detik (`AnimatedOpacity` + `IgnorePointer`) saat mode landscape fullscreen, serta muncul kembali saat layar di-tap.
 

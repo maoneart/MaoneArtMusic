@@ -387,6 +387,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
 
     return Scaffold(
       body: SafeArea(
+        top: isLandscape,
         child: isLandscape && _activeVideo != null
             ? Row(
                 children: [
@@ -495,65 +496,110 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                   if (!isLandscape)
                     MaoneArtTopHeader(
                       onNotificationTap: () => _loadVideos(_categoryQueries[_selectedChip]!),
-                    ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(16, isLandscape ? 8 : 4, 16, 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
+                      bottomChild: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF9333EA), Color(0xFFEC4899)],
-                                ),
-                              ),
-                              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            Row(
                               children: [
-                                Text(
-                                  "Video Stream",
-                                  style: TextStyle(
-                                    fontSize: isLandscape ? 22 : 26,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.6,
-                                    color: MaoneArtTheme.textPrimary(context),
-                                  ),
-                                ),
-                                if (!isLandscape)
-                                  Text(
-                                    "Tonton YouTube bebas iklan hingga 1080p",
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: MaoneArtTheme.textSecondary(context),
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF9333EA), Color(0xFFEC4899)],
                                     ),
                                   ),
+                                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      "Video Stream",
+                                      style: TextStyle(
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.6,
+                                        color: MaoneArtTheme.textPrimary(context),
+                                      ),
+                                    ),
+                                    Text(
+                                      "Tonton YouTube bebas iklan hingga 1080p",
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: MaoneArtTheme.textSecondary(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
+                            if (_activeVideo != null)
+                              IconButton(
+                                icon: Icon(Icons.close_rounded, color: MaoneArtTheme.textSecondary(context)),
+                                tooltip: "Tutup Pemutar",
+                                onPressed: () {
+                                  _disposePlayers();
+                                  setState(() {
+                                    _activeVideo = null;
+                                    _streamError = null;
+                                  });
+                                },
+                              ),
                           ],
                         ),
-                        if (_activeVideo != null)
-                          IconButton(
-                            icon: Icon(Icons.close_rounded, color: MaoneArtTheme.textSecondary(context)),
-                            tooltip: "Tutup Pemutar",
-                            onPressed: () {
-                              _disposePlayers();
-                              setState(() {
-                                _activeVideo = null;
-                                _streamError = null;
-                              });
-                            },
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF9333EA), Color(0xFFEC4899)],
+                                  ),
+                                ),
+                                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                "Video Stream",
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.6,
+                                  color: MaoneArtTheme.textPrimary(context),
+                                ),
+                              ),
+                            ],
                           ),
-                      ],
+                          if (_activeVideo != null)
+                            IconButton(
+                              icon: Icon(Icons.close_rounded, color: MaoneArtTheme.textSecondary(context)),
+                              tooltip: "Tutup Pemutar",
+                              onPressed: () {
+                                _disposePlayers();
+                                setState(() {
+                                  _activeVideo = null;
+                                  _streamError = null;
+                                });
+                              },
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
 
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

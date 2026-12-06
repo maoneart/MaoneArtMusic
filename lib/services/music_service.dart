@@ -736,12 +736,12 @@ class MusicService {
   Future<List<Song>> getTrendingSongs({String category = 'Trending', bool refresh = false}) async {
     List<Song> songs = [];
 
-    // 1. Weekly seed calculation: changes automatically every 1 week (Week of Year: 1-52)
+    // 1. Daily seed calculation: changes automatically every day (Day of Year: 1-366)
     final now = DateTime.now();
     final int dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays;
-    final int weekOfYear = (dayOfYear / 7).floor() + 1;
-    final int weekSeed = now.year * 100 + weekOfYear;
-    final int rotationIndex = refresh ? (now.millisecond + now.second) % 6 : weekOfYear % 6;
+    final int weekOfYear = dayOfYear + 1;
+    final int weekSeed = now.year * 1000 + weekOfYear;
+    final int rotationIndex = refresh ? (now.millisecond + now.second) % 6 : dayOfYear % 6;
 
     // 2. Distinct live queries based on category (English for Global, Indonesian for Indo, FYP for TikTok)
     final Map<String, List<String>> liveQueryVariations = {

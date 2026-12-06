@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'providers/theme_provider.dart';
 import 'services/audio_handler.dart';
 import 'services/youtube_audio_extractor.dart';
 import 'services/audio_cache_service.dart';
@@ -47,15 +48,24 @@ void main() async {
   runApp(const ProviderScope(child: MaoneArtMusicApp()));
 }
 
-class MaoneArtMusicApp extends StatelessWidget {
+class MaoneArtMusicApp extends ConsumerWidget {
   const MaoneArtMusicApp({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(themeProvider).isDarkMode;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      ),
+    );
     return MaterialApp(
       title: 'MaoneArt Music',
       debugShowCheckedModeBanner: false,
-      theme: MaoneArtTheme.darkTheme,
+      theme: MaoneArtTheme.lightTheme,
+      darkTheme: MaoneArtTheme.darkTheme,
+      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       home: const MainNavigationScreen(),
     );
   }
@@ -137,15 +147,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.14),
-                          width: 1.0,
+                          color: MaoneArtTheme.borderCol(context),
+                          width: 0.9,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.5),
-                            blurRadius: 24,
-                            spreadRadius: 2,
-                            offset: const Offset(0, 8),
+                            color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.12 : 0.48),
+                            blurRadius: 22,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
@@ -156,14 +166,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  const Color(0xFF141926).withOpacity(0.88),
-                                  const Color(0xFF0F131F).withOpacity(0.94),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              color: MaoneArtTheme.isLight(context)
+                                  ? Colors.white.withOpacity(0.88)
+                                  : const Color(0xFF1C1C1E).withOpacity(0.88),
                             ),
                             child: Row(
                               children: [
@@ -188,14 +193,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _buildLandscapeNavRail() {
+    final isLight = MaoneArtTheme.isLight(context);
     return Container(
       width: 76,
       decoration: BoxDecoration(
-        color: const Color(0xFF0F131F).withOpacity(0.96),
+        color: isLight ? Colors.white.withOpacity(0.95) : const Color(0xFF1C1C1E).withOpacity(0.96),
         border: Border(
           right: BorderSide(
-            color: Colors.white.withOpacity(0.12),
-            width: 1.0,
+            color: MaoneArtTheme.borderCol(context),
+            width: 0.9,
           ),
         ),
       ),
@@ -252,6 +258,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _buildRailItem(int index, IconData activeIcon, IconData inactiveIcon, String label) {
     final isSelected = _currentIndex == index;
+    final accent = MaoneArtTheme.accent(context);
+    final inactiveCol = MaoneArtTheme.textSecondary(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -265,19 +273,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         width: 64,
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? MaoneArtTheme.spotifyGreen.withOpacity(0.16) : Colors.transparent,
+          color: isSelected ? accent.withOpacity(0.14) : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? MaoneArtTheme.spotifyGreen.withOpacity(0.4) : Colors.transparent,
-            width: 1.0,
-          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               isSelected ? activeIcon : inactiveIcon,
-              color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.55),
+              color: isSelected ? accent : inactiveCol,
               size: 22,
             ),
             const SizedBox(height: 3),
@@ -286,7 +290,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.55),
+                color: isSelected ? accent : inactiveCol,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -299,6 +303,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon, String label) {
     final isSelected = _currentIndex == index;
+    final accent = MaoneArtTheme.accent(context);
+    final inactiveCol = MaoneArtTheme.textSecondary(context);
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -313,12 +319,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? MaoneArtTheme.spotifyGreen.withOpacity(0.16) : Colors.transparent,
+            color: isSelected ? accent.withOpacity(0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected ? MaoneArtTheme.spotifyGreen.withOpacity(0.38) : Colors.transparent,
-              width: 1.0,
-            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -328,7 +330,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 duration: const Duration(milliseconds: 200),
                 child: Icon(
                   isSelected ? activeIcon : inactiveIcon,
-                  color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.55),
+                  color: isSelected ? accent : inactiveCol,
                   size: 22,
                 ),
               ),
@@ -338,7 +340,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.55),
+                  color: isSelected ? accent : inactiveCol,
                   letterSpacing: 0.2,
                 ),
               ),

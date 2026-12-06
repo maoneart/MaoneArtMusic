@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/storage_service.dart';
 import '../services/youtube_audio_extractor.dart';
 import '../services/audio_cache_service.dart';
@@ -208,16 +209,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, top: 14, bottom: 8),
+      padding: const EdgeInsets.only(left: 6, top: 18, bottom: 8),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
-          color: MaoneArtTheme.spotifyGreenBright,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.5,
+          color: MaoneArtTheme.textSecondary(context),
         ),
       ),
     );
@@ -226,37 +227,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final themeState = ref.watch(themeProvider);
+    final isDark = themeState.isDarkMode;
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0).copyWith(
+          padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0).copyWith(
             bottom: isLandscape ? 85 : 140,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
-              const Text(
+              // iOS Large Title Header
+              Text(
                 "Pengaturan",
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                  color: MaoneArtTheme.textPrimary(context),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                "Preferensi sistem, lirik & auto-cache offline",
+                "Tampilan tema, audio & cache offline",
                 style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 13.5,
+                  color: MaoneArtTheme.textSecondary(context),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+
+              // Section 0: Tampilan Dark / White ala iOS
+              _buildSectionHeader(context, "TAMPILAN"),
+              _SettingTile(
+                icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                iconColor: isDark ? const Color(0xFF5E5CE6) : const Color(0xFFFF9500),
+                title: isDark ? "Mode Gelap (Dark)" : "Mode Terang (White)",
+                subtitle: "Ubah tema tampilan aplikasi ala iOS",
+                onTap: () => ref.read(themeProvider).toggleTheme(),
+                trailing: Switch.adaptive(
+                  value: isDark,
+                  activeColor: MaoneArtTheme.accent(context),
+                  onChanged: (val) => ref.read(themeProvider).setDarkMode(val),
+                ),
+              ),
 
               // Section 1: Audio & Streaming
-              _buildSectionHeader("AUDIO & STREAMING"),
+              _buildSectionHeader(context, "AUDIO & STREAMING"),
               _SettingTile(
                 icon: Icons.graphic_eq_rounded,
                 iconColor: MaoneArtTheme.primaryCyan,
@@ -395,7 +414,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
 
               // Section 2: Penyimpanan & Data
-              _buildSectionHeader("PENYIMPANAN & DATA"),
+              _buildSectionHeader(context, "PENYIMPANAN & DATA"),
               _SettingTile(
                 icon: Icons.pie_chart_rounded,
                 iconColor: MaoneArtTheme.primaryCyan,
@@ -507,7 +526,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
 
               // Section 3: Informasi Aplikasi
-              _buildSectionHeader("INFORMASI APLIKASI"),
+              _buildSectionHeader(context, "INFORMASI APLIKASI"),
               _SettingTile(
                 icon: Icons.info_outline_rounded,
                 iconColor: MaoneArtTheme.spotifyGreenBright,
@@ -589,54 +608,63 @@ class _SettingTile extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
-      child: GlassContainer(
-        borderRadius: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: onTap,
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: iconColor.withOpacity(0.3), width: 1.0),
-            ),
-            child: Center(
-              child: Icon(icon, color: iconColor, size: 22),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+      decoration: BoxDecoration(
+        color: MaoneArtTheme.cardBg(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: MaoneArtTheme.borderCol(context), width: 0.7),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: iconColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: Icon(icon, color: iconColor, size: 20),
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withOpacity(0.55),
-                    height: 1.2,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: MaoneArtTheme.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: MaoneArtTheme.textSecondary(context),
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 10),
+                if (trailing != null) trailing!,
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          if (trailing != null) trailing!,
-        ],
-      ),
+        ),
       ),
     );
   }

@@ -31,310 +31,55 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header Bar: App Name & Search
+                // Header Bar ala iOS Large Title
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.45),
-                                  blurRadius: 12,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/images/ic_launcher.png',
-                                width: 38,
-                                height: 38,
-                                fit: BoxFit.cover,
-                              ),
+                          Text(
+                            "Dengarkan",
+                            style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.7,
+                              color: MaoneArtTheme.textPrimary(context),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "MaoneArt Music",
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  foreground: Paint()
-                                    ..shader = const LinearGradient(
-                                      colors: [MaoneArtTheme.spotifyGreenBright, MaoneArtTheme.primaryCyan],
-                                    ).createShader(const Rect.fromLTWH(0, 0, 220, 30)),
-                                ),
-                              ),
-                              Text(
-                                "Live Stream & Audio Engine Bebas Iklan",
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withOpacity(0.6),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            "Top 10 Harian & Live Stream • Bebas Iklan",
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: MaoneArtTheme.textSecondary(context),
+                            ),
                           ),
                         ],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.search, size: 26, color: Colors.white),
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (context) => const SearchScreen()),
-                          );
-                        },
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.refresh_rounded, size: 22, color: MaoneArtTheme.accent(context)),
+                            tooltip: "Refresh Top 10",
+                            onPressed: () => ref.read(musicProvider).fetchTrending(refresh: true),
+                          ),
+                          IconButton(
+                            icon: Icon(Icons.search_rounded, size: 24, color: MaoneArtTheme.textPrimary(context)),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const SearchScreen()),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
 
-                // Featured Hero Banner
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0F3820), Color(0xFF0B1B15), Color(0xFF141927)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      border: Border.all(color: MaoneArtTheme.spotifyGreen.withOpacity(0.3), width: 1),
-                      boxShadow: [
-                        BoxShadow(
-                          color: MaoneArtTheme.spotifyGreen.withOpacity(0.15),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(18),
-                    child: isLandscape
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: MaoneArtTheme.spotifyGreen.withOpacity(0.25),
-                                            borderRadius: BorderRadius.circular(20),
-                                            border: Border.all(color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.5)),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(Icons.whatshot, size: 14, color: MaoneArtTheme.spotifyGreenBright),
-                                              SizedBox(width: 4),
-                                              Text(
-                                                "MAONEART TRENDING",
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: MaoneArtTheme.spotifyGreenBright,
-                                                  letterSpacing: 1.1,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        const Text(
-                                          "UPDATED TODAY",
-                                          style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      "Top 10 Charts & Viral Hits",
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        height: 1.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      "Lagu Paling Sering Diputar Minggu Ini • Dengarkan Tanpa Iklan",
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.white.withOpacity(0.7),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: MaoneArtTheme.spotifyGreenBright,
-                                      foregroundColor: Colors.black,
-                                      elevation: 4,
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                    ),
-                                    onPressed: () {
-                                      if (musicState.trendingSongs.isNotEmpty) {
-                                        ref.read(playerProvider).playSong(
-                                              musicState.trendingSongs.first,
-                                              newQueue: musicState.trendingSongs,
-                                              index: 0,
-                                            );
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(builder: (context) => const PlayerScreen()),
-                                        );
-                                      }
-                                    },
-                                    icon: const Icon(Icons.play_arrow, size: 20, color: Colors.black),
-                                    label: const Text(
-                                      "Putar Semua",
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: Colors.white.withOpacity(0.3)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                    ),
-                                    onPressed: () => ref.read(musicProvider).fetchTrending(),
-                                    icon: const Icon(Icons.refresh, size: 16, color: Colors.white70),
-                                    label: const Text(
-                                      "Refresh",
-                                      style: TextStyle(color: Colors.white, fontSize: 12),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: MaoneArtTheme.spotifyGreen.withOpacity(0.25),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(color: MaoneArtTheme.spotifyGreenBright.withOpacity(0.5)),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.whatshot, size: 14, color: MaoneArtTheme.spotifyGreenBright),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          "MAONEART TRENDING",
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: MaoneArtTheme.spotifyGreenBright,
-                                            letterSpacing: 1.1,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Text(
-                                    "UPDATED TODAY",
-                                    style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                "Top 10 Charts & Viral Hits",
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  height: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                "Lagu Paling Sering Diputar Minggu Ini • Dengarkan Tanpa Iklan",
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withOpacity(0.7),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: MaoneArtTheme.spotifyGreenBright,
-                                      foregroundColor: Colors.black,
-                                      elevation: 4,
-                                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                    ),
-                                    onPressed: () {
-                                      if (musicState.trendingSongs.isNotEmpty) {
-                                        ref.read(playerProvider).playSong(
-                                              musicState.trendingSongs.first,
-                                              newQueue: musicState.trendingSongs,
-                                              index: 0,
-                                            );
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(builder: (context) => const PlayerScreen()),
-                                        );
-                                      }
-                                    },
-                                    icon: const Icon(Icons.play_arrow, size: 22, color: Colors.black),
-                                    label: const Text(
-                                      "Putar Semua",
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: Colors.white.withOpacity(0.3)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                    ),
-                                    onPressed: () => ref.read(musicProvider).fetchTrending(refresh: true),
-                                    icon: const Icon(Icons.refresh, size: 18, color: Colors.white70),
-                                    label: const Text(
-                                      "Refresh",
-                                      style: TextStyle(color: Colors.white, fontSize: 13),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
 
                 // Auvalys-style Live Stream Music Channels
                 Padding(
@@ -350,12 +95,13 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        "Live Stream Music 24/7",
+                      Text(
+                        "Live Stream 24/7",
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: MaoneArtTheme.textPrimary(context),
                         ),
                       ),
                     ],
@@ -422,113 +168,66 @@ class HomeScreen extends ConsumerWidget {
 
                 const SizedBox(height: 20),
 
-                // Spotify Top Charts Horizontal Cards
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                  child: const Text(
-                    "Tangga Lagu Populer",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Row(
-                    children: [
-                      _buildChartCard(
-                        ref,
-                        musicState,
-                        title: "Top 10 Trending",
-                        subtitle: "Hits Terpopuler 2026",
-                        categoryKey: "Trending",
-                        gradientColors: [const Color(0xFF134E5E), const Color(0xFF71B280)],
-                        icon: Icons.whatshot,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildChartCard(
-                        ref,
-                        musicState,
-                        title: "Top 10 Indonesia",
-                        subtitle: "Lagu Teratas Indonesia",
-                        categoryKey: "Indonesia",
-                        gradientColors: [const Color(0xFF8D0B41), const Color(0xFF1E0A24)],
-                        icon: Icons.flag,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildChartCard(
-                        ref,
-                        musicState,
-                        title: "Top 10 Barat",
-                        subtitle: "Hits Dunia Paling Viral",
-                        categoryKey: "Global",
-                        gradientColors: [const Color(0xFF1E3264), const Color(0xFF0F172A)],
-                        icon: Icons.public,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildChartCard(
-                        ref,
-                        musicState,
-                        title: "TikTok Viral 10",
-                        subtitle: "Musik FYP Paling Candu",
-                        categoryKey: "Viral TikTok",
-                        gradientColors: [const Color(0xFF005F73), const Color(0xFF0A9396)],
-                        icon: Icons.music_note,
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Category Chips Header
+                // Top 10 Harian Header + Putar Semua
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.bar_chart, color: MaoneArtTheme.spotifyGreenBright, size: 22),
-                          const SizedBox(width: 6),
-                          Text(
-                            "Daftar Trending ${musicState.selectedCategory}",
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        "Top 10 Harian • ${musicState.selectedCategory}",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: MaoneArtTheme.textPrimary(context),
+                        ),
                       ),
                       if (musicState.isLoadingTrending)
-                        const SizedBox(
+                        SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: MaoneArtTheme.spotifyGreenBright,
+                            color: MaoneArtTheme.accent(context),
                           ),
+                        )
+                      else
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: MaoneArtTheme.accent(context),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          ),
+                          onPressed: () {
+                            if (musicState.trendingSongs.isNotEmpty) {
+                              ref.read(playerProvider).playSong(
+                                    musicState.trendingSongs.first,
+                                    newQueue: musicState.trendingSongs,
+                                    index: 0,
+                                  );
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const PlayerScreen()),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                          label: const Text("Putar", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
 
-                // Category Filter Chips (Spotify Pill Style)
+                // Category Filter Chips (iOS Pill Style)
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                   child: Row(
                     children: [
-                      _buildCategoryChip(ref, musicState, 'Trending', '🔥 Top Trending'),
-                      _buildCategoryChip(ref, musicState, 'Indonesia', '🇮🇩 Top Indo'),
-                      _buildCategoryChip(ref, musicState, 'Global', '🌐 Top Global'),
-                      _buildCategoryChip(ref, musicState, 'Viral TikTok', '🎵 TikTok Hits'),
+                      _buildCategoryChip(context, ref, musicState, 'Trending', 'Trending'),
+                      _buildCategoryChip(context, ref, musicState, 'Indonesia', 'Indonesia'),
+                      _buildCategoryChip(context, ref, musicState, 'Global', 'Barat / Global'),
+                      _buildCategoryChip(context, ref, musicState, 'Viral TikTok', 'FYP TikTok'),
                     ],
                   ),
                 ),
@@ -806,8 +505,9 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildCategoryChip(WidgetRef ref, dynamic musicState, String categoryKey, String label) {
+  Widget _buildCategoryChip(BuildContext context, WidgetRef ref, dynamic musicState, String categoryKey, String label) {
     final isSelected = musicState.selectedCategory == categoryKey;
+    final accent = MaoneArtTheme.accent(context);
 
     return GestureDetector(
       onTap: () {
@@ -819,28 +519,15 @@ class HomeScreen extends ConsumerWidget {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? MaoneArtTheme.spotifyGreen : Colors.white.withOpacity(0.08),
+          color: isSelected ? accent : MaoneArtTheme.subtleFill(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.15),
-            width: 1.2,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: MaoneArtTheme.spotifyGreen.withOpacity(0.4),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : null,
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-            color: isSelected ? Colors.black : Colors.white.withOpacity(0.9),
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : MaoneArtTheme.textPrimary(context),
           ),
         ),
       ),

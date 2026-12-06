@@ -168,39 +168,62 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
       body: SafeArea(
         child: Column(
           children: [
-            // Header & Create Button
+            // Header iOS Large Title + Create Button
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    "Koleksi Saya",
+                  Text(
+                    "Koleksi",
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.7,
+                      color: MaoneArtTheme.textPrimary(context),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.playlist_add, color: MaoneArtTheme.primaryCyan, size: 28),
+                    icon: Icon(Icons.add_circle_outline_rounded, color: MaoneArtTheme.accent(context), size: 26),
+                    tooltip: "Buat Playlist Baru",
                     onPressed: _showCreatePlaylistDialog,
                   ),
                 ],
               ),
             ),
 
-            // Tab Bar with 3 Tabs
-            TabBar(
-              controller: _tabController,
-              indicatorColor: MaoneArtTheme.primaryCyan,
-              labelColor: MaoneArtTheme.primaryCyan,
-              unselectedLabelColor: Colors.white60,
-              tabs: const [
-                Tab(text: "Favorit"),
-                Tab(text: "Playlist"),
-                Tab(text: "💾 Offline"),
-              ],
+            // iOS Segmented Pill TabBar
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: MaoneArtTheme.subtleFill(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: MaoneArtTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.08 : 0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                labelColor: MaoneArtTheme.textPrimary(context),
+                unselectedLabelColor: MaoneArtTheme.textSecondary(context),
+                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                tabs: const [
+                  Tab(height: 34, text: "Favorit"),
+                  Tab(height: 34, text: "Playlist"),
+                  Tab(height: 34, text: "Offline"),
+                ],
+              ),
             ),
 
             // Tab View
@@ -213,7 +236,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                       ? Center(
                           child: Text(
                             "Belum ada lagu favorit.",
-                            style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                            style: TextStyle(color: MaoneArtTheme.textSecondary(context)),
                           ),
                         )
                       : GridView.builder(
@@ -270,69 +293,77 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.queue_music, size: 64, color: Colors.white.withOpacity(0.2)),
+                              Icon(Icons.queue_music_rounded, size: 56, color: MaoneArtTheme.textSecondary(context).withOpacity(0.35)),
                               const SizedBox(height: 12),
                               Text(
                                 "Belum ada playlist tersimpan.",
-                                style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                                style: TextStyle(color: MaoneArtTheme.textSecondary(context)),
                               ),
                             ],
                           ),
                         )
                       : GridView.builder(
-                          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+                          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
                           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 420,
-                            mainAxisExtent: 84,
+                            mainAxisExtent: 78,
                             crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
+                            mainAxisSpacing: 10,
                           ),
                           itemCount: libraryState.playlists.length,
                           itemBuilder: (context, index) {
                             final playlist = libraryState.playlists[index];
-                            return GlassContainer(
-                              borderRadius: 16,
-                              padding: const EdgeInsets.all(14),
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (context) => PlaylistDetailScreen(playlist: playlist),
-                                  ),
-                                );
-                              },
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: MaoneArtTheme.primaryPurple.withOpacity(0.3),
-                                      borderRadius: BorderRadius.circular(12),
+                            return Material(
+                              color: MaoneArtTheme.cardBg(context),
+                              borderRadius: BorderRadius.circular(14),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => PlaylistDetailScreen(playlist: playlist),
                                     ),
-                                    child: const Icon(Icons.music_note, color: Colors.white),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: MaoneArtTheme.borderCol(context), width: 0.7),
                                   ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          playlist.name,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15,
-                                            color: Colors.white,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: BoxDecoration(
+                                          color: MaoneArtTheme.accent(context).withOpacity(0.14),
+                                          borderRadius: BorderRadius.circular(10),
                                         ),
+                                        child: Icon(Icons.music_note_rounded, color: MaoneArtTheme.accent(context)),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              playlist.name,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 15,
+                                                color: MaoneArtTheme.textPrimary(context),
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                         const SizedBox(height: 3),
                                         Text(
                                           "${playlist.songs.length} Lagu",
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: Colors.white.withOpacity(0.6),
+                                            color: MaoneArtTheme.textSecondary(context),
                                           ),
                                         ),
                                       ],
@@ -357,27 +388,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                                   ),
                                 ],
                               ),
-                            );
+                            ),
+                          ),
+                        );
                           },
                         ),
 
-                  // Tab 3: Lagu Offline (💾) View (0s Delay Playback)
+                  // Tab 3: Lagu Offline View (0s Delay Playback)
                   libraryState.offlineSongs.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.offline_pin_outlined, size: 64, color: Colors.white.withOpacity(0.2)),
+                              Icon(Icons.offline_pin_outlined, size: 56, color: MaoneArtTheme.textSecondary(context).withOpacity(0.35)),
                               const SizedBox(height: 12),
                               Text(
                                 "Belum ada lagu tersimpan di memori HP.",
-                                style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
+                                style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 14, fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 "Lagu yang diputar atau diunduh akan otomatis\ntersimpan di sini untuk putar instan tanpa delay.",
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+                                style: TextStyle(color: MaoneArtTheme.textSecondary(context), fontSize: 12),
                               ),
                             ],
                           ),

@@ -45,36 +45,23 @@ class MiniPlayer extends ConsumerWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    const Color(0xFF141820).withOpacity(0.90),
-                    const Color(0xFF0A0D12).withOpacity(0.95),
-                  ],
-                ),
+                color: MaoneArtTheme.isLight(context)
+                    ? Colors.white.withOpacity(0.92)
+                    : const Color(0xFF1C1C1E).withOpacity(0.92),
                 border: Border.all(
-                  color: playerState.isPlaying
-                      ? MaoneArtTheme.primaryCyan.withOpacity(0.45)
-                      : Colors.white.withOpacity(0.14),
-                  width: 1.0,
+                  color: MaoneArtTheme.borderCol(context),
+                  width: 0.9,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.45),
+                    color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.12 : 0.45),
                     blurRadius: 18,
                     offset: const Offset(0, 5),
                   ),
-                  if (playerState.isPlaying)
-                    BoxShadow(
-                      color: MaoneArtTheme.primaryCyan.withOpacity(0.12),
-                      blurRadius: 16,
-                      spreadRadius: 1,
-                    ),
                 ],
               ),
               child: Stack(
@@ -105,11 +92,11 @@ class MiniPlayer extends ConsumerWidget {
                                 song.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13.5,
                                   letterSpacing: -0.2,
-                                  color: Colors.white,
+                                  color: MaoneArtTheme.textPrimary(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -137,7 +124,7 @@ class MiniPlayer extends ConsumerWidget {
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w400,
-                                        color: Colors.white.withOpacity(0.68),
+                                        color: MaoneArtTheme.textSecondary(context),
                                       ),
                                     ),
                                   ),
@@ -153,7 +140,7 @@ class MiniPlayer extends ConsumerWidget {
                           padding: EdgeInsets.zero,
                           icon: Icon(
                             isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: isFavorite ? Colors.redAccent : Colors.white60,
+                            color: isFavorite ? MaoneArtTheme.iosPink : MaoneArtTheme.textSecondary(context),
                             size: 21,
                           ),
                           onPressed: () {
@@ -168,26 +155,22 @@ class MiniPlayer extends ConsumerWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withOpacity(0.12),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.15),
-                              width: 0.8,
-                            ),
+                            color: MaoneArtTheme.subtleFill(context),
                           ),
                           child: IconButton(
                             padding: EdgeInsets.zero,
                             icon: playerState.isLoading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.0,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                      valueColor: AlwaysStoppedAnimation<Color>(MaoneArtTheme.textPrimary(context)),
                                     ),
                                   )
                                 : Icon(
                                     playerState.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                    color: Colors.white,
+                                    color: MaoneArtTheme.textPrimary(context),
                                     size: 24,
                                   ),
                             onPressed: () {
@@ -200,7 +183,7 @@ class MiniPlayer extends ConsumerWidget {
                         IconButton(
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
                           padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.skip_next_rounded, color: Colors.white70, size: 26),
+                          icon: Icon(Icons.skip_next_rounded, color: MaoneArtTheme.textSecondary(context), size: 26),
                           onPressed: () {
                             ref.read(playerProvider).next();
                           },

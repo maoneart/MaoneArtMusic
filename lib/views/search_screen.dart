@@ -163,37 +163,50 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     },
                   ),
                   Expanded(
-                    child: GlassContainer(
-                      borderRadius: 16,
-                      opacity: 0.15,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: TextField(
-                        controller: _searchController,
-                        autofocus: false,
-                        textInputAction: TextInputAction.search,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: "Cari lagu, artis, atau album...",
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                          border: InputBorder.none,
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear, color: Colors.white70),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    ref.read(musicProvider).clearSearch();
-                                  },
-                                )
-                              : null,
-                        ),
-                        onChanged: (val) {
-                          final clean = val.replaceAll('*', '');
-                          ref.read(musicProvider).onSearchQueryChanged(clean);
-                        },
-                        onSubmitted: (val) {
-                          FocusScope.of(context).unfocus();
-                          _triggerSearch(val);
-                        },
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: MaoneArtTheme.subtleFill(context),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.search_rounded, size: 20, color: MaoneArtTheme.textSecondary(context)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              autofocus: false,
+                              textInputAction: TextInputAction.search,
+                              style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 15),
+                              decoration: InputDecoration(
+                                hintText: "Artis, Lagu, atau Lirik",
+                                hintStyle: TextStyle(color: MaoneArtTheme.textSecondary(context), fontSize: 15),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                suffixIcon: _searchController.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: Icon(Icons.cancel_rounded, size: 18, color: MaoneArtTheme.textSecondary(context)),
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          ref.read(musicProvider).clearSearch();
+                                        },
+                                      )
+                                    : null,
+                              ),
+                              onChanged: (val) {
+                                final clean = val.replaceAll('*', '');
+                                ref.read(musicProvider).onSearchQueryChanged(clean);
+                              },
+                              onSubmitted: (val) {
+                                FocusScope.of(context).unfocus();
+                                _triggerSearch(val);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -215,12 +228,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8.0),
                       child: ActionChip(
-                        avatar: const Icon(Icons.search, size: 16, color: MaoneArtTheme.spotifyGreenBright),
-                        backgroundColor: MaoneArtTheme.bgDark.withOpacity(0.8),
-                        side: BorderSide(color: MaoneArtTheme.spotifyGreen.withOpacity(0.4)),
+                        avatar: Icon(Icons.search_rounded, size: 16, color: MaoneArtTheme.accent(context)),
+                        backgroundColor: MaoneArtTheme.cardBg(context),
+                        side: BorderSide(color: MaoneArtTheme.borderCol(context)),
                         label: Text(
                           sug,
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         onPressed: () {
                           FocusScope.of(context).unfocus();
@@ -260,12 +273,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8.0),
                       child: ActionChip(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        backgroundColor: Colors.white.withOpacity(0.08),
-                        side: BorderSide(color: Colors.white.withOpacity(0.16)),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        backgroundColor: MaoneArtTheme.cardBg(context),
+                        side: BorderSide(color: MaoneArtTheme.borderCol(context)),
                         label: Text(
                           cat,
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          style: TextStyle(color: MaoneArtTheme.textPrimary(context), fontSize: 12.5, fontWeight: FontWeight.w500),
                         ),
                         onPressed: () {
                           FocusScope.of(context).unfocus();
@@ -291,16 +304,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.search_rounded, size: 56, color: Colors.white.withOpacity(0.18)),
+                          Icon(Icons.search_rounded, size: 54, color: MaoneArtTheme.textSecondary(context).withOpacity(0.35)),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             "Cari Lagu, Artis, atau Album",
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white70),
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: MaoneArtTheme.textPrimary(context)),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            "Ketik nama lagu atau judul album untuk hasil musik instan",
-                            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.35)),
+                            "Ketik judul lagu atau nama penyanyi favoritmu",
+                            style: TextStyle(fontSize: 12.5, color: MaoneArtTheme.textSecondary(context)),
                           ),
                         ],
                       ),
@@ -342,23 +355,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _buildFilterChip(String title, {int? count}) {
     final isSelected = _selectedTab == title;
+    final accent = MaoneArtTheme.accent(context);
     return Padding(
       padding: const EdgeInsets.only(right: 8.0),
       child: FilterChip(
         selected: isSelected,
         showCheckmark: false,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-        backgroundColor: Colors.white.withOpacity(0.08),
-        selectedColor: MaoneArtTheme.spotifyGreenBright,
-        side: BorderSide(
-          color: isSelected ? MaoneArtTheme.spotifyGreenBright : Colors.white.withOpacity(0.16),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        backgroundColor: MaoneArtTheme.subtleFill(context),
+        selectedColor: accent,
+        side: BorderSide.none,
         label: Text(
           count != null && count > 0 ? "$title ($count)" : title,
           style: TextStyle(
-            color: isSelected ? Colors.black : Colors.white,
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            color: isSelected ? Colors.white : MaoneArtTheme.textPrimary(context),
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
         onSelected: (_) {

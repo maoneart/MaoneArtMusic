@@ -34,85 +34,61 @@ class SongTile extends ConsumerWidget {
     return '$m:$s';
   }
 
-  Color _getRankColor(int r) {
-    if (r == 1) return const Color(0xFFFFD700); // Gold
-    if (r == 2) return const Color(0xFFC0C0C0); // Silver
-    if (r == 3) return const Color(0xFFCD7F32); // Bronze
-    return Colors.white.withOpacity(0.5);
+  Color _getRankColor(BuildContext context, int r) {
+    if (r == 1) return const Color(0xFFFF9500); // iOS Gold/Orange
+    if (r == 2) return const Color(0xFF8E8E93); // iOS Silver
+    if (r == 3) return const Color(0xFFAC8E68); // Bronze
+    return MaoneArtTheme.textSecondary(context);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOffline = ref.watch(libraryProvider).isOffline(song);
+    final isLight = MaoneArtTheme.isLight(context);
+    final accent = MaoneArtTheme.accent(context);
+    final textPrimary = MaoneArtTheme.textPrimary(context);
+    final textSecondary = MaoneArtTheme.textSecondary(context);
 
     final activeBorder = isPlaying
-        ? Border.all(color: MaoneArtTheme.primaryCyan.withOpacity(0.55), width: 1.2)
-        : Border.all(color: Colors.white.withOpacity(0.12), width: 0.9);
+        ? Border.all(color: accent.withOpacity(0.55), width: 1.1)
+        : Border.all(color: MaoneArtTheme.borderCol(context), width: 0.7);
 
-    final activeGradient = isPlaying
-        ? LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              MaoneArtTheme.primaryCyan.withOpacity(0.18),
-              MaoneArtTheme.primaryPurple.withOpacity(0.08),
-            ],
-          )
-        : LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withOpacity(0.11),
-              Colors.white.withOpacity(0.04),
-            ],
-          );
-
-    final activeShadow = isPlaying
-        ? [
-            BoxShadow(
-              color: MaoneArtTheme.primaryCyan.withOpacity(0.22),
-              blurRadius: 18,
-              spreadRadius: 1,
-              offset: const Offset(0, 3),
-            ),
-          ]
-        : [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.18),
-              blurRadius: 12,
-              offset: const Offset(0, 2),
-            ),
-          ];
+    final activeBg = isPlaying
+        ? (isLight ? accent.withOpacity(0.08) : accent.withOpacity(0.14))
+        : MaoneArtTheme.cardBg(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 14.0),
-      child: GlassContainer(
-        borderRadius: 16,
-        padding: const EdgeInsets.all(9.0),
-        blur: 0.0,
-        border: activeBorder,
-        gradient: activeGradient,
-        boxShadow: activeShadow,
-        onTap: onTap,
-        child: Row(
-          children: [
-            // Rank Number Badge (Spotify style)
-            if (rank != null) ...[
-              SizedBox(
-                width: 30,
-                child: Center(
-                  child: Text(
-                    '$rank',
-                    style: TextStyle(
-                      fontSize: rank! <= 3 ? 15 : 13.5,
-                      fontWeight: rank! <= 3 ? FontWeight.w800 : FontWeight.w600,
-                      color: _getRankColor(rank!),
+      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
+      child: Material(
+        color: activeBg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: activeBorder,
+            ),
+            child: Row(
+              children: [
+                if (rank != null) ...[
+                  SizedBox(
+                    width: 26,
+                    child: Center(
+                      child: Text(
+                        '$rank',
+                        style: TextStyle(
+                          fontSize: rank! <= 3 ? 15 : 13.5,
+                          fontWeight: rank! <= 3 ? FontWeight.w800 : FontWeight.w600,
+                          color: _getRankColor(context, rank!),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
+                  const SizedBox(width: 8),
+                ],
 
             // Track Artwork with Animated Dancing Equalizer Overlay
             Stack(
@@ -168,7 +144,7 @@ class SongTile extends ConsumerWidget {
                             fontWeight: FontWeight.w600,
                             fontSize: 14.5,
                             letterSpacing: -0.2,
-                            color: isPlaying ? MaoneArtTheme.primaryCyan : Colors.white,
+                            color: isPlaying ? accent : textPrimary,
                           ),
                         ),
                       ),
@@ -177,16 +153,15 @@ class SongTile extends ConsumerWidget {
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: MaoneArtTheme.spotifyGreen.withOpacity(0.2),
+                            color: accent.withOpacity(0.14),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: MaoneArtTheme.spotifyGreen.withOpacity(0.4), width: 0.8),
                           ),
-                          child: const Text(
-                            "🔥 HOT",
+                          child: Text(
+                            "TOP",
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: MaoneArtTheme.spotifyGreenBright,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
                             ),
                           ),
                         ),
@@ -200,7 +175,7 @@ class SongTile extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 12.0,
                       fontWeight: FontWeight.w400,
-                      color: isPlaying ? Colors.white.withOpacity(0.8) : Colors.white.withOpacity(0.6),
+                      color: textSecondary,
                     ),
                   ),
                 ],
@@ -212,9 +187,9 @@ class SongTile extends ConsumerWidget {
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 padding: const EdgeInsets.all(4),
-                icon: const Icon(
-                  Icons.star_border_rounded,
-                  color: Colors.amberAccent,
+                icon: Icon(
+                  Icons.playlist_add_rounded,
+                  color: textSecondary,
                   size: 20,
                 ),
                 tooltip: "Tambah ke Playlist",
@@ -228,17 +203,17 @@ class SongTile extends ConsumerWidget {
                 padding: const EdgeInsets.all(4),
                 icon: Icon(
                   isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: isFavorite ? Colors.redAccent : Colors.white54,
+                  color: isFavorite ? MaoneArtTheme.iosPink : textSecondary,
                   size: 19,
                 ),
                 onPressed: onFavoriteTap,
               ),
 
             Container(
-              margin: const EdgeInsets.only(left: 2, right: 4),
+              margin: const EdgeInsets.only(left: 2, right: 2),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
+                color: MaoneArtTheme.subtleFill(context),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -246,7 +221,7 @@ class SongTile extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white.withOpacity(0.6),
+                  color: textSecondary,
                 ),
               ),
             ),
@@ -256,10 +231,12 @@ class SongTile extends ConsumerWidget {
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
                 padding: const EdgeInsets.all(2),
-                icon: const Icon(Icons.more_vert_rounded, color: Colors.white70, size: 18),
+                icon: Icon(Icons.more_horiz_rounded, color: textSecondary, size: 19),
                 onPressed: onMoreTap,
               ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

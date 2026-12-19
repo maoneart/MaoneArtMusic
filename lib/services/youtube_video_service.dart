@@ -89,6 +89,119 @@ class YoutubeVideoService {
   String? _cachedVisitorData;
   DateTime? _visitorDataFetchedAt;
 
+  // Mini loopback HTTP server (RAM-only, hanya melayani teks mini-manifest .m3u8 per resolusi < 2 KB)
+  HttpServer? _localHlsServer;
+  final Map<String, String> _localManifests = {};
+
+  Future<Uri?> _registerLocalManifest(String key, String m3u8Body) async {
+    try {
+      _localHlsServer ??= await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+        ..listen((HttpRequest req) {
+          final reqKey = req.uri.pathSegments.isNotEmpty ? req.uri.pathSegments.last : '';
+          final body = _localManifests[reqKey];
+          if (body != null) {
+            req.response.statusCode = HttpStatus.ok;
+            req.response.headers.set('Content-Type', 'application/vnd.apple.mpegurl');
+            req.response.headers.set('Cache-Control', 'no-cache');
+            req.response.write(body);
+          } else {
+            req.response.statusCode = HttpStatus.notFound;
+          }
+          req.response.close();
+        });
+
+      // Batasi cache RAM maksimal 40 manifest terakhir
+      if (_localManifests.length > 40) {
+        _localManifests.remove(_localManifests.keys.first);
+      }
+      final fileKey = '$key.m3u8';
+      _localManifests[fileKey] = m3u8Body;
+      return Uri.parse('http://127.0.0.1:${_localHlsServer!.port}/$fileKey');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pecah master HLS YouTube menjadi opsi per-resolusi (1080p, 720p, 480p, 360p)
+  /// yang masing-masing tetap 100% HLS single-engine (video + audio AAC terintegrasi).
+  Future<List<VideoQualityOption>> _buildPerResolutionHlsOptions(
+    String videoId,
+    Uri masterHlsUri,
+    Map<String, String> headers,
+  ) async {
+    final List<VideoQualityOption> out = [];
+    try {
+      final res = await http
+          .get(masterHlsUri, headers: headers)
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) return out;
+
+      final lines = const LineSplitter().convert(res.body);
+      final List<String> headerLines = [];
+      final Map<int, ({String inf, String url, bool isAvc, int bw})> bestByHeight = {};
+
+      final resRegex = RegExp(r'RESOLUTION=\d+x(\d+)');
+      final bwRegex = RegExp(r'BANDWIDTH=(\d+)');
+
+      for (int i = 0; i < lines.length; i++) {
+        final line = lines[i].trim();
+        if (line.isEmpty) continue;
+        if (line.startsWith('#EXTM3U') ||
+            line.startsWith('#EXT-X-INDEPENDENT-SEGMENTS') ||
+            line.startsWith('#EXT-X-VERSION') ||
+            line.startsWith('#EXT-X-MEDIA:')) {
+          headerLines.add(line);
+        } else if (line.startsWith('#EXT-X-STREAM-INF:') && i + 1 < lines.length) {
+          final nextUrl = lines[i + 1].trim();
+          if (!nextUrl.startsWith('http')) continue;
+          final mRes = resRegex.firstMatch(line);
+          if (mRes == null) continue;
+          final h = int.tryParse(mRes.group(1)!) ?? 0;
+          if (h < 360 || h > 1080) continue;
+
+          final isAvc = line.toLowerCase().contains('avc1');
+          final bw = int.tryParse(bwRegex.firstMatch(line)?.group(1) ?? '0') ?? 0;
+          final prev = bestByHeight[h];
+
+          // Utamakan H.264 (avc1) agar 100% hardware-decoded di semua HP Android
+          if (prev == null ||
+              (isAvc && !prev.isAvc) ||
+              (isAvc == prev.isAvc && bw > prev.bw)) {
+            bestByHeight[h] = (inf: line, url: nextUrl, isAvc: isAvc, bw: bw);
+          }
+        }
+      }
+
+      final sortedHeights = bestByHeight.keys.toList()..sort((a, b) => b.compareTo(a));
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      for (final h in sortedHeights) {
+        final pick = bestByHeight[h]!;
+        final sb = StringBuffer();
+        for (final hl in headerLines) {
+          sb.writeln(hl);
+        }
+        sb.writeln(pick.inf);
+        sb.writeln(pick.url);
+
+        final localUri = await _registerLocalManifest('${videoId}_${h}p_$ts', sb.toString());
+        if (localUri != null) {
+          out.add(VideoQualityOption(
+            label: '${h}p',
+            height: h,
+            url: localUri,
+            isMuxed: true,
+            isHls: true,
+            headers: headers,
+            sourceTag: 'vos_hls_${h}p',
+          ));
+        }
+      }
+    } catch (e) {
+      print('YoutubeVideoService per-res HLS error: $e');
+    }
+    return out;
+  }
+
   /// Ambil visitorData segar dari YouTube InnerTube (mencegah status LOGIN_REQUIRED pada video musik resmi)
   Future<String> _getVisitorData({bool forceRefresh = false}) async {
     if (!forceRefresh &&
@@ -232,7 +345,7 @@ class YoutubeVideoService {
       final List<VideoQualityOption> opts = [];
       Uri? bestAudioUrl;
 
-      // 1. Master HLS URL (terintegrasi video 360p-1080p + audio AAC dalam 1 stream native ExoPlayer!)
+      // 1. Master HLS URL (Auto HD) + Sub-HLS per resolusi (1080p/720p/480p/360p) — 100% 1-engine ExoPlayer!
       final hlsUrlStr = sd['hlsManifestUrl']?.toString();
       if (hlsUrlStr != null && hlsUrlStr.isNotEmpty) {
         final hlsUri = Uri.tryParse(hlsUrlStr);
@@ -244,8 +357,11 @@ class YoutubeVideoService {
             isMuxed: true,
             isHls: true,
             headers: playbackHeaders,
-            sourceTag: 'vos_hls',
+            sourceTag: 'vos_hls_auto',
           ));
+
+          final perResHls = await _buildPerResolutionHlsOptions(videoId, hlsUri, playbackHeaders);
+          opts.addAll(perResHls);
         }
       }
 
@@ -588,10 +704,13 @@ class YoutubeVideoService {
 
     if (allOptions.isEmpty) return null;
 
-    // Urutkan: Auto HD (HLS) pertama, lalu resolusi tinggi -> rendah, utamakan muxed pada tinggi sama
+    // Urutkan: Auto HD pertama, lalu resolusi tinggi -> rendah, utamakan HLS/muxed single-engine pada resolusi sama
     allOptions.sort((a, b) {
-      if (a.isHls != b.isHls) return a.isHls ? -1 : 1;
+      final aAuto = a.label == 'Auto HD' ? 1 : 0;
+      final bAuto = b.label == 'Auto HD' ? 1 : 0;
+      if (aAuto != bAuto) return bAuto.compareTo(aAuto);
       if (a.height != b.height) return b.height.compareTo(a.height);
+      if (a.isHls != b.isHls) return a.isHls ? -1 : 1;
       if (a.isMuxed != b.isMuxed) return a.isMuxed ? -1 : 1;
       return 0;
     });

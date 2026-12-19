@@ -256,6 +256,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       _isResolvingStream = true;
       _streamError = null;
     });
+    // Beri jeda singkat agar hardware video decoder Android melepas surface lama sebelum membuat instance baru
+    await Future.delayed(const Duration(milliseconds: 90));
+    if (!mounted) return;
 
     Future<void> initAndPlay(Map<String, String> headersToUse) async {
       // Gunakan ExoPlayer native (VideoPlayerController) — hardware-accelerated, super stabil untuk HLS Master & MP4!
@@ -482,7 +485,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                       color: isSel ? accent : MaoneArtTheme.textSecondary(ctx),
                     ),
                     title: Text(
-                      "${opt.label}${opt.height >= 720 ? ' HD' : ''}",
+                      opt.label.contains('HD')
+                          ? opt.label
+                          : "${opt.label}${opt.height >= 720 ? ' HD' : ''}",
                       style: TextStyle(
                         fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                         color: isSel ? accent : MaoneArtTheme.textPrimary(ctx),
@@ -1117,7 +1122,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
                               controller: _mkController!,
                               controls: NoVideoControls,
                             )
-                          : VideoPlayer(ctrl!),
+                          : VideoPlayer(ctrl!, key: ValueKey(ctrl.hashCode)),
                     );
                   },
                 ),
@@ -1383,7 +1388,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
                   child: Center(
                     child: AspectRatio(
                       aspectRatio: ctrl.value.aspectRatio,
-                      child: VideoPlayer(ctrl),
+                      child: VideoPlayer(ctrl, key: ValueKey(ctrl.hashCode)),
                     ),
                   ),
                 ),

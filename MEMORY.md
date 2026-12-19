@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.59+60 - 19 Desember 2026)
+## 🚀 Update Terbaru (v1.0.60+61 - 19 Desember 2026)
+- **Fix Pindah Resolusi Video Blank/Hanya Suara (`YoutubeVideoService` + `VideoStreamScreen`)**:
+  - Memecah Master HLS `VISIONOS` menjadi **sub-manifest HLS khusus per resolusi (`1080p`, `720p`, `480p`, `360p`)** lewat mini loopback RAM-only server `127.0.0.1` (`_buildPerResolutionHlsOptions`), sehingga **semua pilihan resolusi diputar 100% single-engine ExoPlayer HLS** (video H.264 `avc1` + audio AAC terintegrasi tanpa `AudioPlayer` terpisah).
+  - Menambahkan `key: ValueKey(ctrl.hashCode)` pada widget `VideoPlayer` (inline & fullscreen) serta jeda pelepas hardware surface `90ms` saat berganti resolusi agar tekstur video langsung ter-render segar tanpa layar hitam.
+
+### (v1.0.59+60 - 19 Desember 2026)
 - **Fix Permanen Error Putar Video (`YoutubeVideoService` + `VideoStreamScreen`)**:
   - Menghapus 3 instance Piped API yang sudah mati (525/410/NXDOMAIN).
   - Menambahkan ekstraktor langsung **Direct InnerTube `VISIONOS` + Fresh `visitorData`** (`youtubei/v1/visitor_id` → `youtubei/v1/player`, bebas `LOGIN_REQUIRED` pada video musik resmi) yang memprioritaskan **Master HLS (`Auto HD`, 360p–1080p + Audio AAC dalam 1 URL)**, paralel dengan **`ANDROID_VR` (`muxed 360p` + adaptive H.264)** & fallback `youtube_explode_dart`.

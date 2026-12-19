@@ -47,6 +47,12 @@ class PlayerStateNotifier extends ChangeNotifier {
   String? _lastPreloadedSongId;
   Timer? _skipDebounceTimer;
 
+  // 💾 Persistent Playback Session Restore (lanjutan lagu & antrean setelah app ditutup)
+  bool _hasPendingRestoredSession = false;
+  Duration? _pendingResumePosition;
+  String? _pendingResumeSongId;
+  DateTime _lastSessionPersistAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   // 🎤 Smart Hybrid Karaoke State
   bool _isKaraokeMode = false;
   bool _isSearchingKaraoke = false;
@@ -92,6 +98,61 @@ class PlayerStateNotifier extends ChangeNotifier {
     _initListeners();
     _bindGlobalHandlerCallbacks();
     _loadAudioPreferences();
+    _restoreLastPlaybackSession();
+  }
+
+  /// Pulihkan lagu terakhir, posisi detik terakhir & antrean saat aplikasi dibuka ulang
+  Future<void> _restoreLastPlaybackSession() async {
+    try {
+      final saved = await _storageService.getPlaybackSession();
+      if (_currentSong != null) return; // Jangan timpa jika user sudah klik lagu lain
+
+      if (saved != null) {
+        _currentSong = saved.song;
+        _queue = List<Song>.from(saved.queue);
+        _currentIndex = saved.index;
+        _duration = Duration(seconds: saved.song.durationSeconds);
+        final maxPos = _duration > const Duration(seconds: 3)
+            ? _duration - const Duration(seconds: 2)
+            : Duration.zero;
+        final clampedPos = saved.position > maxPos ? Duration.zero : saved.position;
+        _position = clampedPos;
+        _pendingResumePosition = clampedPos;
+        _pendingResumeSongId = saved.song.id;
+        _hasPendingRestoredSession = true;
+        _status = PlayerLoadingStatus.paused;
+        notifyListeners();
+        return;
+      }
+
+      // Fallback pertama kali: muat riwayat recent agar MiniPlayer & antrean tetap siap dilanjutkan
+      final recent = await _storageService.getRecent();
+      if (_currentSong == null && recent.isNotEmpty) {
+        _currentSong = recent.first;
+        _queue = List<Song>.from(recent);
+        _currentIndex = 0;
+        _duration = Duration(seconds: recent.first.durationSeconds);
+        _position = Duration.zero;
+        _pendingResumePosition = null;
+        _hasPendingRestoredSession = true;
+        _status = PlayerLoadingStatus.paused;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  void _persistPlaybackSession({bool force = false}) {
+    final song = _currentSong;
+    if (song == null || _queue.isEmpty) return;
+    final now = DateTime.now();
+    if (!force && now.difference(_lastSessionPersistAt).inSeconds < 5) return;
+    _lastSessionPersistAt = now;
+    _storageService.savePlaybackSession(
+      currentSong: song,
+      queue: List<Song>.from(_queue),
+      currentIndex: _currentIndex < 0 ? 0 : _currentIndex,
+      position: _position,
+    );
   }
 
   void _bindGlobalHandlerCallbacks() {
@@ -106,8 +167,14 @@ class PlayerStateNotifier extends ChangeNotifier {
 
   void _initListeners() {
     _player.positionStream.listen((pos) {
+      if (_hasPendingRestoredSession && !_player.playing) return;
       _position = pos;
       notifyListeners();
+
+      // 💾 Simpan posisi sesi pemutaran berkala tiap 5 detik (non-blocking)
+      if (_player.playing && _currentSong != null) {
+        _persistPlaybackSession();
+      }
 
       // ⚡ Seamless Next-Track Preload: Saat lagu berjalan 60%, pre-cache URL lagu berikutnya
       if (_duration.inSeconds > 20 && pos.inSeconds > (_duration.inSeconds * 0.6).toInt()) {
@@ -138,7 +205,9 @@ class PlayerStateNotifier extends ChangeNotifier {
       } else if (!playing && processingState != ProcessingState.idle) {
         _status = PlayerLoadingStatus.paused;
       } else if (processingState == ProcessingState.idle && _status != PlayerLoadingStatus.loading) {
-        _status = PlayerLoadingStatus.idle;
+        if (!_hasPendingRestoredSession) {
+          _status = PlayerLoadingStatus.idle;
+        }
       }
       notifyListeners();
     });
@@ -259,6 +328,7 @@ class PlayerStateNotifier extends ChangeNotifier {
   Future<void> playSong(Song song, {List<Song>? newQueue, List<Song>? queue, int? index, bool isAutoTransition = false}) async {
     final int currentRequestId = ++_playRequestId;
     final List<Song>? targetQueue = newQueue ?? queue;
+    _hasPendingRestoredSession = false;
 
     if (!isAutoTransition) {
       _consecutiveAutoSkips = 0;
@@ -316,8 +386,11 @@ class PlayerStateNotifier extends ChangeNotifier {
     _karaokeError = null;
     notifyListeners();
 
-    // 4. Save to Recent History in Background (Non-blocking)
-    Future.microtask(() => _recordRecentSong(_currentSong!));
+    // 4. Save to Recent History & Playback Session in Background (Non-blocking)
+    Future.microtask(() {
+      _recordRecentSong(_currentSong!);
+      _persistPlaybackSession(force: true);
+    });
 
     // ⚡ 5. Check Offline Audio Cache First (0ms Instant Local Playback!)
     try {
@@ -437,6 +510,20 @@ class PlayerStateNotifier extends ChangeNotifier {
 
   /// Menjalankan tugas latar belakang secara bertahap setelah audio mulai diputar agar tidak merebut bandwidth awal
   void _triggerPostPlaybackTasks(Song song, {String? streamUrl}) {
+    // 0. Jika ini sesi lanjutan setelah app dibuka ulang, lompat ke detik terakhir tersimpan
+    final resumeAt = _pendingResumePosition;
+    final resumeSongId = _pendingResumeSongId;
+    _pendingResumePosition = null;
+    _pendingResumeSongId = null;
+    if (resumeAt != null && resumeSongId == song.id && resumeAt.inSeconds > 2) {
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (_currentSong?.id == song.id) {
+          seek(resumeAt);
+        }
+      });
+    }
+    _persistPlaybackSession(force: true);
+
     // A. Pre-load URL stream lagu berikutnya segera (setelah 1.5 detik agar tombol Next langsung 0ms)
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (_currentSong?.id == song.id) {
@@ -535,6 +622,7 @@ class PlayerStateNotifier extends ChangeNotifier {
           }
           _queue.addAll(toAdd);
           notifyListeners();
+          _persistPlaybackSession(force: true);
 
           // Segera pre-cache batch 3 lagu berikutnya begitu antrean automix terisi
           if (_currentIndex + 1 < _queue.length) {
@@ -651,10 +739,20 @@ class PlayerStateNotifier extends ChangeNotifier {
   Future<void> pause() async {
     await _player.pause();
     _status = PlayerLoadingStatus.paused;
+    _persistPlaybackSession(force: true);
     notifyListeners();
   }
 
   Future<void> resume() async {
+    if (_hasPendingRestoredSession &&
+        _currentSong != null &&
+        _player.processingState == ProcessingState.idle) {
+      final songToResume = _currentSong!;
+      final savedQueue = List<Song>.from(_queue);
+      final savedIdx = _currentIndex < 0 ? 0 : _currentIndex;
+      await playSong(songToResume, newQueue: savedQueue, index: savedIdx);
+      return;
+    }
     await _player.play();
     _status = PlayerLoadingStatus.playing;
     notifyListeners();
@@ -680,8 +778,16 @@ class PlayerStateNotifier extends ChangeNotifier {
   }
 
   Future<void> seek(Duration position) async {
+    if (_hasPendingRestoredSession && _player.processingState == ProcessingState.idle) {
+      _position = position;
+      _pendingResumePosition = position;
+      _persistPlaybackSession(force: true);
+      notifyListeners();
+      return;
+    }
     await _player.seek(position);
     _position = position;
+    _persistPlaybackSession(force: true);
     notifyListeners();
   }
 

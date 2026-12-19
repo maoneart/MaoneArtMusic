@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.60+61 - 19 Desember 2026)
+## 🚀 Update Terbaru (v1.0.61+62 - 19 Desember 2026)
+- **Persistent Playback Session Restore (`StorageService` + `PlayerStateNotifier`)**:
+  - Menyimpan otomatis sesi pemutaran terakhir (lagu aktif, hingga 50 lagu antrean/Queue, indeks aktif, dan posisi detik terakhir) ke `SharedPreferences` setiap kali lagu mulai diputar, di-pause, di-seek, antrean radio bertambah, serta berkala tiap 5 detik.
+  - Saat aplikasi dibuka kembali setelah ditutup/di-kill, MiniPlayer dan antrean langsung dipulihkan di posisi detik terakhir; tekan Play otomatis melanjutkan lagu dari detik terakhir dan tombol Next/Previous/Queue langsung aktif untuk melanjutkan lagu-lagu lain (100% tanpa menyentuh core stream extraction engine yang terkunci).
+
+### (v1.0.60+61 - 19 Desember 2026)
 - **Fix Pindah Resolusi Video Blank/Hanya Suara (`YoutubeVideoService` + `VideoStreamScreen`)**:
   - Memecah Master HLS `VISIONOS` menjadi **sub-manifest HLS khusus per resolusi (`1080p`, `720p`, `480p`, `360p`)** lewat mini loopback RAM-only server `127.0.0.1` (`_buildPerResolutionHlsOptions`), sehingga **semua pilihan resolusi diputar 100% single-engine ExoPlayer HLS** (video H.264 `avc1` + audio AAC terintegrasi tanpa `AudioPlayer` terpisah).
   - Menambahkan `key: ValueKey(ctrl.hashCode)` pada widget `VideoPlayer` (inline & fullscreen) serta jeda pelepas hardware surface `90ms` saat berganti resolusi agar tekstur video langsung ter-render segar tanpa layar hitam.

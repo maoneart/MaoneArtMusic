@@ -1,11 +1,17 @@
 # Project Memory — MaoneArt Music (`/sdcard/www/MaoneArtMusic`)
 
 > **Flutter Glassmorphic Music Streaming Client**  
-> **Terakhir diperbarui**: 6 Desember 2026
+> **Terakhir diperbarui**: 19 Desember 2026
 
 ---
 
-## 🚀 Update Terbaru (v1.0.57+58 - 6 Desember 2026)
+## 🚀 Update Terbaru (v1.0.58+59 - 19 Desember 2026)
+- **Kolaborasi UX ala `ytm-rs` (100% Zero-Touch pada Core Streaming Engine Terkunci)**:
+  - **12 Preset Tema Aksen (`ThemeProvider` + `MaoneArtTheme` + `SettingsScreen`)**: Menambahkan 12 preset warna solid berkarakter (*Apple Crimson, Spotify Emerald, Nord Ocean, Amber Studio, Cupertino Blue, Matcha Forest, Rose Coral, Royal Indigo, Copper Sunset, Teal Mint, Burgundy Vinyl, Slate Mono*) persisten via `SharedPreferences` dengan dialog pemilih grid di seksi Tampilan.
+  - **Lirik Karaoke Per Kata Real-Time (`SyncedLyricsView`)**: Menambahkan sapuan sorotan lirik kata-demi-kata proporsional terhadap panjang karakter dan progres baris aktif + tombol toggle persisten **`Per Kata` ⇄ `Per Baris`** di pojok kanan atas area lirik.
+  - **Import Playlist Spotify → MaoneArt Music (`SpotifyImportService` + `LibraryProvider` + `LibraryScreen`)**: Menambahkan layanan parsing link Spotify publik (`open.spotify.com/embed/{playlist|album|track}` + fallback oEmbed & daftar teks manual 1 baris/lagu), pencocokan batch-3 paralel via `MusicService.searchSongs`, progress bar live di Glassmorphic Modal, dan penyimpanan otomatis ke playlist baru beserta cover artwork lagu pertama.
+
+### (v1.0.57+58 - 6 Desember 2026)
 - **Cleanup Saklar Video di `PlayerScreen`**: Menghapus saklar `Lagu | Video` dan pemutar ganda di `PlayerScreen` agar pemutar musik, lirik, dan karaoke kembali murni 100% bebas bentrok suara; pemutaran video tetap eksklusif di tab `Video`.
 
 ### (v1.0.56+57 - 6 Desember 2026)

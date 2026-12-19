@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
+import '../services/spotify_import_service.dart';
 import '../theme/maoneart_theme.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/glass_modal.dart';
@@ -158,6 +159,277 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
         );
       },
     ).whenComplete(() => nameController.dispose());
+  }
+
+  void _showSpotifyImportModal() {
+    final inputController = TextEditingController();
+    final customNameController = TextEditingController();
+    final importService = SpotifyImportService();
+
+    bool isImporting = false;
+    double progress = 0.0;
+    String statusText = 'Tempel link playlist/album Spotify publik atau daftar lagu (1 baris/lagu).';
+    String? errorText;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141927).withOpacity(0.92),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: const Color(0xFF1DB954).withOpacity(0.35),
+                        width: 1,
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1DB954).withOpacity(0.16),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.library_music_rounded,
+                              color: Color(0xFF1ED760),
+                              size: 32,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "Import Playlist Spotify",
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Ala ytm-rs • Otomatis cocokkan ke MaoneArt Music",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white.withOpacity(0.65),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: inputController,
+                            enabled: !isImporting,
+                            maxLines: 3,
+                            minLines: 2,
+                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: "https://open.spotify.com/playlist/...\natau tempel daftar lagu (Artis - Judul)",
+                              hintStyle: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 12),
+                              filled: true,
+                              fillColor: Colors.white.withOpacity(0.07),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.18)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.18)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(color: Color(0xFF1ED760)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: customNameController,
+                            enabled: !isImporting,
+                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: "Nama Playlist (opsional, otomatis dari Spotify)",
+                              hintStyle: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 12),
+                              filled: true,
+                              fillColor: Colors.white.withOpacity(0.07),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.18)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.18)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(color: Color(0xFF1ED760)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (isImporting) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: progress > 0 ? progress : null,
+                                minHeight: 6,
+                                backgroundColor: Colors.white.withOpacity(0.12),
+                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF1ED760)),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          Text(
+                            errorText ?? statusText,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: errorText != null
+                                  ? Colors.redAccent
+                                  : Colors.white.withOpacity(0.75),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      side: BorderSide(color: Colors.white.withOpacity(0.28)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: isImporting
+                                        ? null
+                                        : () => Navigator.of(dialogCtx).pop(),
+                                    child: Text(
+                                      "Batal",
+                                      style: TextStyle(
+                                        color: Colors.white.withOpacity(isImporting ? 0.4 : 0.85),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1DB954),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      elevation: 3,
+                                    ),
+                                    onPressed: isImporting
+                                        ? null
+                                        : () async {
+                                            setModalState(() {
+                                              isImporting = true;
+                                              errorText = null;
+                                              progress = 0.0;
+                                              statusText = 'Membaca daftar lagu Spotify...';
+                                            });
+                                            try {
+                                              final parsed = await importService.parseInput(
+                                                inputController.text,
+                                                customName: customNameController.text,
+                                              );
+                                              setModalState(() {
+                                                statusText =
+                                                    'Menemukan ${parsed.tracks.length} lagu di "${parsed.name}". Mencocokkan...';
+                                              });
+                                              final result = await importService.importAndMatch(
+                                                parsed,
+                                                onProgress: (matched, processed, total, trackTitle) {
+                                                  if (ctx.mounted) {
+                                                    setModalState(() {
+                                                      progress = total > 0 ? (processed / total) : 0.0;
+                                                      statusText =
+                                                          'Mencocokkan $processed/$total ($matched ketemu)\n$trackTitle';
+                                                    });
+                                                  }
+                                                },
+                                              );
+                                              if (result.matchedSongs.isEmpty) {
+                                                setModalState(() {
+                                                  isImporting = false;
+                                                  errorText =
+                                                      'Tidak ada lagu yang cocok di pencarian. Coba periksa link atau daftar lagu.';
+                                                });
+                                                return;
+                                              }
+                                              final created = await ref
+                                                  .read(libraryProvider)
+                                                  .createPlaylistWithSongs(
+                                                    result.playlistName,
+                                                    result.matchedSongs,
+                                                    description:
+                                                        'Diimpor dari ${parsed.sourceLabel} (${result.matchedSongs.length}/${result.totalRequested} lagu)',
+                                                  );
+                                              if (dialogCtx.mounted) {
+                                                Navigator.of(dialogCtx).pop();
+                                              }
+                                              if (mounted) {
+                                                _tabController.animateTo(1);
+                                                Navigator.of(context).push(
+                                                  MaterialPageRoute(
+                                                    builder: (_) => PlaylistDetailScreen(playlist: created),
+                                                  ),
+                                                );
+                                              }
+                                            } catch (e) {
+                                              if (ctx.mounted) {
+                                                setModalState(() {
+                                                  isImporting = false;
+                                                  errorText = e.toString().replaceFirst('Exception: ', '');
+                                                });
+                                              }
+                                            }
+                                          },
+                                    child: Text(
+                                      isImporting ? "Memproses..." : "Impor",
+                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      inputController.dispose();
+      customNameController.dispose();
+    });
   }
 
   @override
@@ -345,6 +617,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.library_add_rounded, color: Color(0xFF1DB954), size: 22),
+                    tooltip: "Import Playlist Spotify",
+                    onPressed: _showSpotifyImportModal,
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.playlist_add_rounded, color: MaoneArtTheme.textPrimary(context), size: 22),
                     tooltip: "Buat Playlist Baru",
                     onPressed: _showCreatePlaylistDialog,
@@ -457,6 +735,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                               Text(
                                 "Belum ada playlist tersimpan.",
                                 style: TextStyle(color: MaoneArtTheme.textSecondary(context)),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF1DB954),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                                onPressed: _showSpotifyImportModal,
+                                icon: const Icon(Icons.library_music_rounded, size: 18),
+                                label: const Text(
+                                  "Import Playlist Spotify",
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ],
                           ),

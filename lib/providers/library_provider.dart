@@ -90,6 +90,24 @@ class LibraryStateNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<Playlist> createPlaylistWithSongs(
+    String name,
+    List<Song> songs, {
+    String description = '',
+  }) async {
+    final newPlaylist = Playlist(
+      id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      description: description,
+      artworkUrl: songs.isNotEmpty ? songs.first.artworkUrl : null,
+      songs: List<Song>.from(songs),
+    );
+    _playlists.insert(0, newPlaylist);
+    await _storageService.savePlaylists(_playlists);
+    notifyListeners();
+    return newPlaylist;
+  }
+
   Future<void> deletePlaylist(String playlistId) async {
     _playlists.removeWhere((p) => p.id == playlistId);
     await _storageService.savePlaylists(_playlists);

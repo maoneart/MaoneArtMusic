@@ -56,7 +56,9 @@ class MaoneArtMusicApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = ref.watch(themeProvider).isDarkMode;
+    final themeState = ref.watch(themeProvider);
+    final isDark = themeState.isDarkMode;
+    final accentTheme = themeState.currentAccent;
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -66,8 +68,8 @@ class MaoneArtMusicApp extends ConsumerWidget {
     return MaterialApp(
       title: 'MaoneArt Music',
       debugShowCheckedModeBanner: false,
-      theme: MaoneArtTheme.lightTheme,
-      darkTheme: MaoneArtTheme.darkTheme,
+      theme: MaoneArtTheme.buildLightTheme(accentTheme),
+      darkTheme: MaoneArtTheme.buildDarkTheme(accentTheme),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       home: const MainNavigationScreen(),
     );

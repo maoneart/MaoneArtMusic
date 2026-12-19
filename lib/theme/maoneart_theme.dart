@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../providers/theme_provider.dart';
 
 class MaoneArtTheme {
   static const Color primaryCyan = Color(0xFF00F0FF);
@@ -37,47 +38,58 @@ class MaoneArtTheme {
   static Color borderCol(BuildContext context) =>
       isLight(context) ? const Color(0xFFD1D1D6).withOpacity(0.7) : Colors.white.withOpacity(0.10);
 
-  static Color accent(BuildContext context) => appleRed;
+  static Color accent(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
 
-  static final ThemeData darkTheme = ThemeData(
-    brightness: Brightness.dark,
-    scaffoldBackgroundColor: bgDark,
-    primaryColor: iosBlue,
-    cardColor: bgDarkGrouped,
-    dividerColor: Colors.white.withOpacity(0.10),
-    colorScheme: const ColorScheme.dark(
-      primary: spotifyGreenBright,
-      secondary: iosBlue,
-      surface: bgDarkGrouped,
-    ),
-    textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: Colors.white,
-    ),
-    useMaterial3: true,
-  );
+  static Color accentSecondary(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
 
-  static final ThemeData lightTheme = ThemeData(
-    brightness: Brightness.light,
-    scaffoldBackgroundColor: bgLight,
-    primaryColor: iosBlue,
-    cardColor: bgLightCard,
-    dividerColor: const Color(0xFFC6C6C8).withOpacity(0.6),
-    colorScheme: const ColorScheme.light(
-      primary: iosBlue,
-      secondary: spotifyGreen,
-      surface: bgLightCard,
-    ),
-    textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: Colors.black,
-    ),
-    useMaterial3: true,
-  );
+  static ThemeData buildDarkTheme(AppAccentTheme accentTheme) {
+    return ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: bgDark,
+      primaryColor: accentTheme.primary,
+      cardColor: bgDarkGrouped,
+      dividerColor: Colors.white.withOpacity(0.10),
+      colorScheme: ColorScheme.dark(
+        primary: accentTheme.primary,
+        secondary: accentTheme.secondary,
+        surface: bgDarkGrouped,
+      ),
+      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        foregroundColor: Colors.white,
+      ),
+      useMaterial3: true,
+    );
+  }
+
+  static ThemeData buildLightTheme(AppAccentTheme accentTheme) {
+    return ThemeData(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: bgLight,
+      primaryColor: accentTheme.primary,
+      cardColor: bgLightCard,
+      dividerColor: const Color(0xFFC6C6C8).withOpacity(0.6),
+      colorScheme: ColorScheme.light(
+        primary: accentTheme.primary,
+        secondary: accentTheme.secondary,
+        surface: bgLightCard,
+      ),
+      textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        foregroundColor: Colors.black,
+      ),
+      useMaterial3: true,
+    );
+  }
+
+  static final ThemeData darkTheme = buildDarkTheme(kMaoneArtAccentThemes.first);
+  static final ThemeData lightTheme = buildLightTheme(kMaoneArtAccentThemes.first);
 }

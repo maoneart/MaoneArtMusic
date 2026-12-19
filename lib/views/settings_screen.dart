@@ -59,6 +59,189 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  void _showAccentThemeModal() {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final themeState = ref.watch(themeProvider);
+            final currentId = themeState.accentId;
+            final isLight = MaoneArtTheme.isLight(context);
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: isLight
+                          ? Colors.white.withOpacity(0.95)
+                          : const Color(0xFF141927).withOpacity(0.94),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isLight
+                            ? Colors.black.withOpacity(0.08)
+                            : Colors.white.withOpacity(0.16),
+                        width: 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: themeState.currentAccent.primary.withOpacity(0.16),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.color_lens_rounded,
+                                color: themeState.currentAccent.primary,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Tema Aksen (12 Preset)",
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      color: MaoneArtTheme.textPrimary(context),
+                                    ),
+                                  ),
+                                  Text(
+                                    "Terinspirasi ytm-rs • Ubah aksen & karaoke",
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: MaoneArtTheme.textSecondary(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 360),
+                          child: GridView.builder(
+                            shrinkWrap: true,
+                            itemCount: kMaoneArtAccentThemes.length,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 10,
+                              mainAxisSpacing: 10,
+                              childAspectRatio: 2.35,
+                            ),
+                            itemBuilder: (context, idx) {
+                              final preset = kMaoneArtAccentThemes[idx];
+                              final selected = preset.id == currentId;
+                              return InkWell(
+                                onTap: () {
+                                  ref.read(themeProvider).setAccentTheme(preset.id);
+                                },
+                                borderRadius: BorderRadius.circular(14),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? preset.primary.withOpacity(isLight ? 0.14 : 0.22)
+                                        : (isLight
+                                            ? const Color(0xFFF2F2F7)
+                                            : Colors.white.withOpacity(0.06)),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: selected
+                                          ? preset.primary
+                                          : (isLight
+                                              ? Colors.black.withOpacity(0.08)
+                                              : Colors.white.withOpacity(0.10)),
+                                      width: selected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: preset.primary,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: preset.primary.withOpacity(0.4),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                        child: selected
+                                            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                                            : null,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          preset.name,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                            color: MaoneArtTheme.textPrimary(context),
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: themeState.currentAccent.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                            child: const Text(
+                              "Selesai",
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showAudioQualityModal() {
     final qualities = [
       {
@@ -305,21 +488,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
 
               // Section 0: Tampilan
-              _buildSectionHeader(context, "Tampilan", Icons.palette_rounded, const Color(0xFFA855F7)),
+              _buildSectionHeader(context, "Tampilan", Icons.palette_rounded, MaoneArtTheme.accent(context)),
               _IosGroupedSection(
                 children: [
                   _IosSettingRow(
                     icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                    iconBgColor: isDark ? const Color(0xFF9333EA) : const Color(0xFFFF9500),
+                    iconBgColor: isDark ? MaoneArtTheme.accent(context) : const Color(0xFFFF9500),
                     title: isDark ? "Mode Gelap" : "Mode Terang (White)",
                     subtitle: "Gunakan tema gelap untuk kenyamanan",
                     onTap: () => ref.read(themeProvider).toggleTheme(),
                     trailing: Switch.adaptive(
                       value: isDark,
                       activeColor: Colors.white,
-                      activeTrackColor: const Color(0xFF9333EA),
+                      activeTrackColor: MaoneArtTheme.accent(context),
                       onChanged: (val) => ref.read(themeProvider).setDarkMode(val),
                     ),
+                  ),
+                  _IosSettingRow(
+                    icon: Icons.color_lens_rounded,
+                    iconBgColor: ref.watch(themeProvider).currentAccent.primary,
+                    title: "Tema Aksen",
+                    subtitle: "12 preset warna ala ytm-rs + karaoke highlight",
+                    valueText: ref.watch(themeProvider).currentAccent.name,
+                    showChevron: true,
+                    onTap: _showAccentThemeModal,
                   ),
                 ],
               ),

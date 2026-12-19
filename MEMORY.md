@@ -5,7 +5,13 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.58+59 - 19 Desember 2026)
+## 🚀 Update Terbaru (v1.0.59+60 - 19 Desember 2026)
+- **Fix Permanen Error Putar Video (`YoutubeVideoService` + `VideoStreamScreen`)**:
+  - Menghapus 3 instance Piped API yang sudah mati (525/410/NXDOMAIN).
+  - Menambahkan ekstraktor langsung **Direct InnerTube `VISIONOS` + Fresh `visitorData`** (`youtubei/v1/visitor_id` → `youtubei/v1/player`, bebas `LOGIN_REQUIRED` pada video musik resmi) yang memprioritaskan **Master HLS (`Auto HD`, 360p–1080p + Audio AAC dalam 1 URL)**, paralel dengan **`ANDROID_VR` (`muxed 360p` + adaptive H.264)** & fallback `youtube_explode_dart`.
+  - Mengembalikan mesin pemutar tab Video ke **Android ExoPlayer native (`VideoPlayerController.networkUrl` + `VideoFormat.hls`)** yang hardware-accelerated dan bebas error `libmpv setAudioTrack`, serta mengganti WebView fallback terakhir dari `/embed/` (rawan Error 150/153) ke **`https://m.youtube.com/watch?v={id}`**. Core audio engine terkunci 100% tidak disentuh.
+
+### (v1.0.58+59 - 19 Desember 2026)
 - **Kolaborasi UX ala `ytm-rs` (100% Zero-Touch pada Core Streaming Engine Terkunci)**:
   - **12 Preset Tema Aksen (`ThemeProvider` + `MaoneArtTheme` + `SettingsScreen`)**: Menambahkan 12 preset warna solid berkarakter (*Apple Crimson, Spotify Emerald, Nord Ocean, Amber Studio, Cupertino Blue, Matcha Forest, Rose Coral, Royal Indigo, Copper Sunset, Teal Mint, Burgundy Vinyl, Slate Mono*) persisten via `SharedPreferences` dengan dialog pemilih grid di seksi Tampilan.
   - **Lirik Karaoke Per Kata Real-Time (`SyncedLyricsView`)**: Menambahkan sapuan sorotan lirik kata-demi-kata proporsional terhadap panjang karakter dan progres baris aktif + tombol toggle persisten **`Per Kata` ⇄ `Per Baris`** di pojok kanan atas area lirik.

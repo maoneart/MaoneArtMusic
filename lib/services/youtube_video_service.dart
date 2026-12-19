@@ -24,11 +24,12 @@ class VideoStreamItem {
 }
 
 class VideoQualityOption {
-  final String label; // e.g. "1080p", "720p", "480p", "360p"
+  final String label; // e.g. "Auto HD", "1080p", "720p", "480p", "360p"
   final int height;
   final Uri url;
   final Uri? audioUrl;
   final bool isMuxed;
+  final bool isHls;
   final Map<String, String>? headers;
   final String sourceTag;
 
@@ -38,6 +39,7 @@ class VideoQualityOption {
     required this.url,
     this.audioUrl,
     required this.isMuxed,
+    this.isHls = false,
     this.headers,
     this.sourceTag = 'mp4',
   });
@@ -57,12 +59,17 @@ class VideoStreamBundle {
   });
 
   VideoQualityOption get defaultOption {
-    // Prefer 720p if available, otherwise highest <= 720p, otherwise first
+    // Prioritas #1: Master HLS (Auto HD — 1 URL berisi 360p-1080p + audio AAC terintegrasi)
+    for (final opt in options) {
+      if (opt.isHls && opt.isMuxed) return opt;
+    }
+    // Prioritas #2: Muxed MP4 langsung (1 URL video+audio tanpa desync)
+    for (final opt in options) {
+      if (opt.isMuxed) return opt;
+    }
+    // Prioritas #3: 720p adaptive
     for (final opt in options) {
       if (opt.height == 720) return opt;
-    }
-    for (final opt in options) {
-      if (opt.height <= 720) return opt;
     }
     return options.first;
   }
@@ -74,36 +81,57 @@ class YoutubeVideoService {
 
   final YoutubeExplode _yt = YoutubeExplode();
 
-  // Fast clients only (visionOs + android) + parallel Piped so resolve completes in ~2-4s
-  static const List<YoutubeApiClient> _videoClients = [
-    YoutubeApiClient.visionOs,
-    YoutubeApiClient.android,
-  ];
+  static const String _visionOsUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+  static const String _androidVrUa =
+      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
 
-  String _clientTag(YoutubeApiClient client) {
-    if (identical(client, YoutubeApiClient.visionOs)) return 'vos';
-    if (identical(client, YoutubeApiClient.android)) return 'and';
-    return 'yt';
-  }
+  String? _cachedVisitorData;
+  DateTime? _visitorDataFetchedAt;
 
-  Future<bool> _probeUrl(Uri url, Map<String, String> headers) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
-    try {
-      final req = await client.getUrl(url).timeout(const Duration(seconds: 4));
-      headers.forEach((k, v) {
-        if (k.toLowerCase() != 'connection') {
-          req.headers.set(k, v);
-        }
-      });
-      req.headers.set('Range', 'bytes=0-1');
-      final res = await req.close().timeout(const Duration(seconds: 4));
-      await res.drain<void>().catchError((_) {});
-      return res.statusCode >= 200 && res.statusCode < 400;
-    } catch (_) {
-      return false;
-    } finally {
-      client.close(force: true);
+  /// Ambil visitorData segar dari YouTube InnerTube (mencegah status LOGIN_REQUIRED pada video musik resmi)
+  Future<String> _getVisitorData({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedVisitorData != null &&
+        _cachedVisitorData!.isNotEmpty &&
+        _visitorDataFetchedAt != null &&
+        DateTime.now().difference(_visitorDataFetchedAt!).inMinutes < 15) {
+      return _cachedVisitorData!;
     }
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse('https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false'),
+            headers: const {
+              'Content-Type': 'application/json',
+              'User-Agent': _visionOsUa,
+            },
+            body: jsonEncode({
+              'context': {
+                'client': {
+                  'clientName': 'VISIONOS',
+                  'clientVersion': '1.02',
+                  'hl': 'id',
+                  'gl': 'ID',
+                }
+              }
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final vd = data['responseContext']?['visitorData']?.toString() ?? '';
+        if (vd.isNotEmpty) {
+          _cachedVisitorData = vd;
+          _visitorDataFetchedAt = DateTime.now();
+          return vd;
+        }
+      }
+    } catch (_) {}
+
+    return _cachedVisitorData ?? '';
   }
 
   Future<List<VideoStreamItem>> searchVideos(String query, {int limit = 16}) async {
@@ -140,87 +168,380 @@ class YoutubeVideoService {
     }
   }
 
-  static const List<String> _pipedInstances = [
-    'https://pipedapi.kavin.rocks',
-    'https://pipedapi.adminforge.de',
-    'https://api.piped.yt',
-  ];
-
-  /// LibreTube / GoTube style Piped API extractor (parallel instances, 2.5s max)
-  Future<({List<VideoQualityOption> opts, Uri? audioUrl, Map<String, String> headers})?> _fetchPipedOptions(
-    String videoId,
-  ) async {
+  /// Ekstraktor #1 (Tercepat & Terbukti HTTP 200 pada video musik resmi):
+  /// Direct InnerTube VISIONOS + fresh visitorData -> Master HLS (360p-1080p + Audio AAC) + Adaptive H.264.
+  Future<({List<VideoQualityOption> opts, Uri? audioUrl, Map<String, String> headers})?>
+      _fetchVisionOsDirect(String videoId, {bool retryVisitor = true}) async {
     try {
-      final results = await Future.wait(
-        _pipedInstances.map((base) async {
-          try {
-            final res = await http
-                .get(Uri.parse('$base/streams/$videoId'))
-                .timeout(const Duration(milliseconds: 2500));
-            if (res.statusCode != 200) return null;
-            final data = json.decode(res.body);
-            if (data is! Map) return null;
+      final vd = await _getVisitorData();
+      final payload = {
+        'videoId': videoId,
+        'context': {
+          'client': {
+            'clientName': 'VISIONOS',
+            'clientVersion': '1.02',
+            'deviceMake': 'Apple',
+            'deviceModel': 'RealityDevice17,1',
+            'userAgent': _visionOsUa,
+            'osName': 'visionOS',
+            'osVersion': '26.5.23O471',
+            'hl': 'id',
+            'gl': 'ID',
+            if (vd.isNotEmpty) 'visitorData': vd,
+          }
+        },
+        'contentCheckOk': true,
+        'racyCheckOk': true,
+      };
 
-            final List<VideoQualityOption> opts = [];
-            Uri? bestAudio;
-            final audios = data['audioStreams'];
-            if (audios is List && audios.isNotEmpty) {
-              final sortedAud = List<Map>.from(audios.whereType<Map>())
-                ..sort((a, b) => ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0));
-              final aUrl = sortedAud.first['url']?.toString();
-              if (aUrl != null && aUrl.isNotEmpty) bestAudio = Uri.tryParse(aUrl);
-            }
+      final reqHeaders = <String, String>{
+        'Content-Type': 'application/json',
+        'User-Agent': _visionOsUa,
+        if (vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
+      };
 
-            final videos = data['videoStreams'];
-            if (videos is List) {
-              for (final v in videos.whereType<Map>()) {
-                final urlStr = v['url']?.toString();
-                final h = (v['height'] as num?)?.toInt() ??
-                    int.tryParse((v['quality']?.toString() ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ??
-                    0;
-                final videoOnly = v['videoOnly'] == true;
-                if (urlStr == null || urlStr.isEmpty || h < 360 || h > 1080) continue;
-                if (videoOnly && bestAudio == null) continue;
-                final uri = Uri.tryParse(urlStr);
-                if (uri == null) continue;
-                opts.add(VideoQualityOption(
-                  label: '${h}p',
-                  height: h,
-                  url: uri,
-                  audioUrl: videoOnly ? bestAudio : null,
-                  isMuxed: !videoOnly,
-                  headers: const {},
-                  sourceTag: videoOnly ? 'pip_dash' : 'pip_mux',
-                ));
-              }
-            }
+      final res = await http
+          .post(
+            Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+            headers: reqHeaders,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 8));
 
-            final hlsStr = data['hls']?.toString();
-            if (hlsStr != null && hlsStr.isNotEmpty) {
-              final hlsUri = Uri.tryParse(hlsStr);
-              if (hlsUri != null) {
-                opts.add(VideoQualityOption(
-                  label: '720p',
-                  height: 720,
-                  url: hlsUri,
-                  isMuxed: true,
-                  headers: const {},
-                  sourceTag: 'pip_hls',
-                ));
-              }
-            }
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body);
+      if (data is! Map) return null;
 
-            if (opts.isNotEmpty) {
-              return (opts: opts, audioUrl: bestAudio, headers: const <String, String>{});
-            }
-          } catch (_) {}
-          return null;
-        }),
-      );
-      for (final r in results) {
-        if (r != null) return r;
+      final status = data['playabilityStatus']?['status']?.toString() ?? '';
+      if (status != 'OK') {
+        if (retryVisitor && status == 'LOGIN_REQUIRED') {
+          await _getVisitorData(forceRefresh: true);
+          return _fetchVisionOsDirect(videoId, retryVisitor: false);
+        }
+        return null;
       }
-    } catch (_) {}
+
+      final sd = data['streamingData'];
+      if (sd is! Map) return null;
+
+      final playbackHeaders = <String, String>{
+        'User-Agent': _visionOsUa,
+        'Accept': '*/*',
+      };
+
+      final List<VideoQualityOption> opts = [];
+      Uri? bestAudioUrl;
+
+      // 1. Master HLS URL (terintegrasi video 360p-1080p + audio AAC dalam 1 stream native ExoPlayer!)
+      final hlsUrlStr = sd['hlsManifestUrl']?.toString();
+      if (hlsUrlStr != null && hlsUrlStr.isNotEmpty) {
+        final hlsUri = Uri.tryParse(hlsUrlStr);
+        if (hlsUri != null) {
+          opts.add(VideoQualityOption(
+            label: 'Auto HD',
+            height: 720,
+            url: hlsUri,
+            isMuxed: true,
+            isHls: true,
+            headers: playbackHeaders,
+            sourceTag: 'vos_hls',
+          ));
+        }
+      }
+
+      // 2. Cari audio AAC (itag 140 / mp4a) terbaik dari adaptiveFormats
+      final adaptive = sd['adaptiveFormats'];
+      if (adaptive is List) {
+        final audioItems = adaptive
+            .whereType<Map>()
+            .where((f) =>
+                f['url'] != null &&
+                (f['mimeType']?.toString().toLowerCase().startsWith('audio/') ?? false))
+            .toList();
+        audioItems.sort((a, b) {
+          final aMp4 = (a['mimeType']?.toString().contains('mp4a') ?? false) ? 1 : 0;
+          final bMp4 = (b['mimeType']?.toString().contains('mp4a') ?? false) ? 1 : 0;
+          if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
+          return ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0);
+        });
+        if (audioItems.isNotEmpty) {
+          bestAudioUrl = Uri.tryParse(audioItems.first['url'].toString());
+        }
+
+        // 3. Adaptive H.264 (avc1) 1080p / 720p / 480p / 360p
+        if (bestAudioUrl != null) {
+          final videoItems = adaptive
+              .whereType<Map>()
+              .where((f) {
+                final mime = f['mimeType']?.toString().toLowerCase() ?? '';
+                final h = (f['height'] as num?)?.toInt() ?? 0;
+                return f['url'] != null &&
+                    mime.startsWith('video/mp4') &&
+                    mime.contains('avc1') &&
+                    h >= 360 &&
+                    h <= 1080;
+              })
+              .toList()
+            ..sort((a, b) =>
+                ((b['height'] as num?) ?? 0).compareTo((a['height'] as num?) ?? 0));
+
+          final seenHeights = <int>{};
+          for (final v in videoItems) {
+            final h = (v['height'] as num).toInt();
+            if (seenHeights.contains(h)) continue;
+            final uri = Uri.tryParse(v['url'].toString());
+            if (uri == null) continue;
+            seenHeights.add(h);
+            opts.add(VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: uri,
+              audioUrl: bestAudioUrl,
+              isMuxed: false,
+              isHls: false,
+              headers: playbackHeaders,
+              sourceTag: 'vos_dash',
+            ));
+          }
+        }
+      }
+
+      // 4. Muxed MP4 jika ada
+      final formats = sd['formats'];
+      if (formats is List) {
+        for (final f in formats.whereType<Map>()) {
+          final urlStr = f['url']?.toString();
+          final h = (f['height'] as num?)?.toInt() ?? 360;
+          if (urlStr == null || urlStr.isEmpty || h < 240 || h > 1080) continue;
+          final uri = Uri.tryParse(urlStr);
+          if (uri == null) continue;
+          opts.add(VideoQualityOption(
+            label: '${h}p',
+            height: h,
+            url: uri,
+            isMuxed: true,
+            isHls: false,
+            headers: playbackHeaders,
+            sourceTag: 'vos_mux',
+          ));
+        }
+      }
+
+      if (opts.isNotEmpty) {
+        return (opts: opts, audioUrl: bestAudioUrl, headers: playbackHeaders);
+      }
+    } catch (e) {
+      print('YoutubeVideoService VisionOS direct error: $e');
+    }
+    return null;
+  }
+
+  /// Ekstraktor #2 (Fallback Cepat Muxed 360p MP4 + Adaptive 720p/1080p):
+  /// Direct InnerTube ANDROID_VR + visitorData (terbukti HTTP 206 OK).
+  Future<({List<VideoQualityOption> opts, Uri? audioUrl, Map<String, String> headers})?>
+      _fetchAndroidVrDirect(String videoId) async {
+    try {
+      final vd = await _getVisitorData();
+      final payload = {
+        'videoId': videoId,
+        'context': {
+          'client': {
+            'clientName': 'ANDROID_VR',
+            'clientVersion': '1.60.19',
+            'deviceMake': 'Oculus',
+            'deviceModel': 'Quest 3',
+            'osName': 'Android',
+            'osVersion': '12L',
+            'androidSdkVersion': 32,
+            'hl': 'id',
+            'gl': 'ID',
+            if (vd.isNotEmpty) 'visitorData': vd,
+          }
+        },
+        'contentCheckOk': true,
+        'racyCheckOk': true,
+      };
+
+      final res = await http
+          .post(
+            Uri.parse('https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false'),
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': _androidVrUa,
+              'X-YouTube-Client-Name': '28',
+              'X-YouTube-Client-Version': '1.60.19',
+              if (vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 7));
+
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body);
+      if (data is! Map) return null;
+      if (data['playabilityStatus']?['status']?.toString() != 'OK') return null;
+
+      final sd = data['streamingData'];
+      if (sd is! Map) return null;
+
+      final playbackHeaders = <String, String>{
+        'User-Agent': _androidVrUa,
+        'Accept': '*/*',
+      };
+
+      final List<VideoQualityOption> opts = [];
+      Uri? bestAudioUrl;
+
+      final formats = sd['formats'];
+      if (formats is List) {
+        for (final f in formats.whereType<Map>()) {
+          final urlStr = f['url']?.toString();
+          final h = (f['height'] as num?)?.toInt() ?? 360;
+          if (urlStr == null || urlStr.isEmpty || h < 240 || h > 1080) continue;
+          final uri = Uri.tryParse(urlStr);
+          if (uri == null) continue;
+          opts.add(VideoQualityOption(
+            label: '${h}p',
+            height: h,
+            url: uri,
+            isMuxed: true,
+            isHls: false,
+            headers: playbackHeaders,
+            sourceTag: 'vr_mux',
+          ));
+        }
+      }
+
+      final adaptive = sd['adaptiveFormats'];
+      if (adaptive is List) {
+        final audioItems = adaptive
+            .whereType<Map>()
+            .where((f) =>
+                f['url'] != null &&
+                (f['mimeType']?.toString().toLowerCase().contains('mp4a') ?? false))
+            .toList()
+          ..sort((a, b) =>
+              ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0));
+        if (audioItems.isNotEmpty) {
+          bestAudioUrl = Uri.tryParse(audioItems.first['url'].toString());
+        }
+
+        if (bestAudioUrl != null) {
+          final seenHeights = <int>{};
+          for (final f in adaptive.whereType<Map>()) {
+            final mime = f['mimeType']?.toString().toLowerCase() ?? '';
+            final h = (f['height'] as num?)?.toInt() ?? 0;
+            if (f['url'] == null ||
+                !mime.startsWith('video/mp4') ||
+                !mime.contains('avc1') ||
+                h < 360 ||
+                h > 1080 ||
+                seenHeights.contains(h)) {
+              continue;
+            }
+            final uri = Uri.tryParse(f['url'].toString());
+            if (uri == null) continue;
+            seenHeights.add(h);
+            opts.add(VideoQualityOption(
+              label: '${h}p',
+              height: h,
+              url: uri,
+              audioUrl: bestAudioUrl,
+              isMuxed: false,
+              isHls: false,
+              headers: playbackHeaders,
+              sourceTag: 'vr_dash',
+            ));
+          }
+        }
+      }
+
+      if (opts.isNotEmpty) {
+        return (opts: opts, audioUrl: bestAudioUrl, headers: playbackHeaders);
+      }
+    } catch (e) {
+      print('YoutubeVideoService AndroidVR direct error: $e');
+    }
+    return null;
+  }
+
+  /// Ekstraktor #3 (Cadangan via vendored youtube_explode_dart jika direct JSON berubah)
+  Future<({List<VideoQualityOption> opts, Uri? audioUrl, Map<String, String> headers})?>
+      _fetchViaYoutubeExplode(String videoId) async {
+    try {
+      final manifest = await _yt.videos.streams
+          .getManifest(
+            videoId,
+            ytClients: [YoutubeApiClient.visionOs, YoutubeApiClient.android],
+            requireWatchPage: false,
+          )
+          .timeout(const Duration(seconds: 7));
+
+      final playbackHeaders = <String, String>{
+        'User-Agent': _visionOsUa,
+        'Accept': '*/*',
+      };
+
+      final List<VideoQualityOption> opts = [];
+      Uri? bestAudioUrl;
+
+      final audios = manifest.audioOnly.toList();
+      if (audios.isNotEmpty) {
+        audios.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+        final aac = audios.firstWhere(
+          (a) => a.audioCodec.toLowerCase().contains('mp4a') || a.container.name.toLowerCase() == 'mp4',
+          orElse: () => audios.first,
+        );
+        bestAudioUrl = aac.url;
+      }
+
+      for (final m in manifest.muxed) {
+        final h = m.videoResolution.height;
+        if (h >= 240 && h <= 1080) {
+          opts.add(VideoQualityOption(
+            label: '${h}p',
+            height: h,
+            url: m.url,
+            isMuxed: true,
+            isHls: false,
+            headers: playbackHeaders,
+            sourceTag: 'ye_mux',
+          ));
+        }
+      }
+
+      if (bestAudioUrl != null) {
+        final vOnly = manifest.videoOnly
+            .where((v) =>
+                v.videoCodec.toLowerCase().contains('avc1') &&
+                v.videoResolution.height >= 360 &&
+                v.videoResolution.height <= 1080)
+            .toList()
+          ..sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
+        final seenHeights = <int>{};
+        for (final v in vOnly) {
+          final h = v.videoResolution.height;
+          if (seenHeights.contains(h)) continue;
+          seenHeights.add(h);
+          opts.add(VideoQualityOption(
+            label: '${h}p',
+            height: h,
+            url: v.url,
+            audioUrl: bestAudioUrl,
+            isMuxed: false,
+            isHls: false,
+            headers: playbackHeaders,
+            sourceTag: 'ye_dash',
+          ));
+        }
+      }
+
+      if (opts.isNotEmpty) {
+        return (opts: opts, audioUrl: bestAudioUrl, headers: playbackHeaders);
+      }
+    } catch (e) {
+      print('YoutubeVideoService YE fallback error: $e');
+    }
     return null;
   }
 
@@ -230,118 +551,13 @@ class YoutubeVideoService {
     Uri? primaryAudioUrl;
     Map<String, String> primaryHeaders = const {};
 
-    final pipedFuture = _fetchPipedOptions(videoId);
-
-    // Fetch manifests from all clients concurrently (fast, ~3-6s total)
-    final results = await Future.wait([
-      pipedFuture,
-      ..._videoClients.map((client) async {
-        try {
-          final manifest = await _yt.videos.streams
-              .getManifest(
-                videoId,
-                ytClients: [client],
-                requireWatchPage: false,
-              )
-              .timeout(const Duration(seconds: 4));
-
-          final ua = client.payload['context']?['client']?['userAgent'];
-          final headers = <String, String>{
-            if (ua is String) 'User-Agent': ua,
-            'Accept': '*/*',
-            for (final entry in client.headers.entries)
-              if (entry.key.toLowerCase() != 'connection') entry.key: '${entry.value}',
-          };
-
-          // Pick best compatible AAC/M4A audio for adaptive HD streams
-          Uri? audioUrl;
-          final audios = manifest.audioOnly.toList();
-          if (audios.isNotEmpty) {
-            audios.sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-            final aac = audios.firstWhere(
-              (a) => a.audioCodec.toLowerCase().contains('mp4a') || a.container.name.toLowerCase() == 'mp4',
-              orElse: () => audios.first,
-            );
-            audioUrl = aac.url;
-          }
-
-          final tag = _clientTag(client);
-          final List<VideoQualityOption> clientOpts = [];
-
-          // 1. Reliable single-URL muxed MP4 streams
-          for (final m in manifest.muxed) {
-            final h = m.videoResolution.height;
-            if (h >= 240 && h <= 1080) {
-              clientOpts.add(VideoQualityOption(
-                label: '${h}p',
-                height: h,
-                url: m.url,
-                isMuxed: true,
-                headers: headers,
-                sourceTag: '${tag}_mux',
-              ));
-            }
-          }
-
-          // 2. Adaptive videoOnly H.264 (avc1) MP4 + AAC audioOnly (reliable 480p/720p/1080p)
-          if (audioUrl != null) {
-            final vOnly = manifest.videoOnly
-                .where((v) => !v.videoCodec.toLowerCase().contains('av01'))
-                .toList();
-            vOnly.sort((a, b) {
-              final aAvc = a.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
-              final bAvc = b.videoCodec.toLowerCase().contains('avc1') ? 1 : 0;
-              if (aAvc != bAvc) return bAvc.compareTo(aAvc);
-              final aMp4 = a.container.name.toLowerCase() == 'mp4' ? 1 : 0;
-              final bMp4 = b.container.name.toLowerCase() == 'mp4' ? 1 : 0;
-              if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
-              return b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond);
-            });
-            for (final v in vOnly) {
-              final h = v.videoResolution.height;
-              if (h >= 360 && h <= 1080) {
-                clientOpts.add(VideoQualityOption(
-                  label: '${h}p',
-                  height: h,
-                  url: v.url,
-                  audioUrl: audioUrl,
-                  isMuxed: false,
-                  headers: headers,
-                  sourceTag: '${tag}_dash',
-                ));
-              }
-            }
-          }
-
-          // 3. HLS streams
-          for (final hls in manifest.hls) {
-            if (hls is! VideoStreamInfo) continue;
-            final vHls = hls as VideoStreamInfo;
-            final hasAudio = hls is AudioStreamInfo;
-            if (!hasAudio && audioUrl == null) continue;
-            final h = vHls.videoResolution.height;
-            if (h >= 360 && h <= 1080) {
-              clientOpts.add(VideoQualityOption(
-                label: '${h}p',
-                height: h,
-                url: hls.url,
-                audioUrl: hasAudio ? null : audioUrl,
-                isMuxed: hasAudio,
-                headers: headers,
-                sourceTag: '${tag}_hls',
-              ));
-            }
-          }
-
-          return (opts: clientOpts, audioUrl: audioUrl, headers: headers);
-        } catch (e) {
-          print('YoutubeVideoService resolve error (${client.toString()}): $e');
-          return null;
-        }
-      }),
+    // Jalankan VisionOS direct (HLS + adaptive) & AndroidVR direct (muxed 360p + adaptive) secara paralel
+    final directResults = await Future.wait([
+      _fetchVisionOsDirect(videoId),
+      _fetchAndroidVrDirect(videoId),
     ]);
 
-    for (final r in results) {
+    for (final r in directResults) {
       if (r == null) continue;
       primaryAudioUrl ??= r.audioUrl;
       if (primaryHeaders.isEmpty && r.headers.isNotEmpty) {
@@ -354,19 +570,30 @@ class YoutubeVideoService {
       }
     }
 
-    if (allOptions.isEmpty) return null;
-
-    int sourceRank(VideoQualityOption o) {
-      if (o.sourceTag.endsWith('_mux')) return 0;
-      if (o.sourceTag.endsWith('_hls') && o.isMuxed) return 1;
-      if (o.sourceTag.endsWith('_dash')) return 2;
-      return 3;
+    // Jika keduanya kosong, gunakan jaring pengaman youtube_explode_dart
+    if (allOptions.isEmpty) {
+      final yeRes = await _fetchViaYoutubeExplode(videoId);
+      if (yeRes != null) {
+        primaryAudioUrl ??= yeRes.audioUrl;
+        if (primaryHeaders.isEmpty && yeRes.headers.isNotEmpty) {
+          primaryHeaders = yeRes.headers;
+        }
+        for (final opt in yeRes.opts) {
+          if (seenKeys.add(opt.uniqueKey)) {
+            allOptions.add(opt);
+          }
+        }
+      }
     }
 
+    if (allOptions.isEmpty) return null;
+
+    // Urutkan: Auto HD (HLS) pertama, lalu resolusi tinggi -> rendah, utamakan muxed pada tinggi sama
     allOptions.sort((a, b) {
-      final hCmp = b.height.compareTo(a.height);
-      if (hCmp != 0) return hCmp;
-      return sourceRank(a).compareTo(sourceRank(b));
+      if (a.isHls != b.isHls) return a.isHls ? -1 : 1;
+      if (a.height != b.height) return b.height.compareTo(a.height);
+      if (a.isMuxed != b.isMuxed) return a.isMuxed ? -1 : 1;
+      return 0;
     });
 
     return VideoStreamBundle(

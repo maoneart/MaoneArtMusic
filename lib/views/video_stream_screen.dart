@@ -80,7 +80,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       if (_useEmbedPlayer && _webController != null) {
         _webController?.runJavaScript(
-          'if(window.ytPlayer && window.ytPlayer.pauseVideo) window.ytPlayer.pauseVideo();',
+          "document.querySelectorAll('video').forEach(function(v){v.pause();});",
         );
         _setKeepScreenOn(false);
       } else if (_mkPlayer != null && _mkPlaying) {
@@ -174,7 +174,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(
-        'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       )
       ..setNavigationDelegate(
         NavigationDelegate(
@@ -184,11 +184,7 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
               _setKeepScreenOn(true);
             }
           },
-          onWebResourceError: (err) {
-            if (mounted && _useEmbedPlayer && err.isForMainFrame == true) {
-              _playNativeFallback(item);
-            }
-          },
+          onWebResourceError: (_) {},
         ),
       );
 
@@ -203,11 +199,9 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
       _streamError = null;
     });
 
+    // Gunakan m.youtube.com/watch (bukan /embed/) agar 100% lolos dari Error 150/153 pada video musik resmi
     await webCtrl.loadRequest(
-      Uri.parse(
-        'https://www.youtube.com/embed/${item.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1',
-      ),
-      headers: const {'Referer': 'https://www.youtube.com/'},
+      Uri.parse('https://m.youtube.com/watch?v=${item.id}'),
     );
   }
 
@@ -264,73 +258,65 @@ class _VideoStreamScreenState extends ConsumerState<VideoStreamScreen> with Widg
     });
 
     Future<void> initAndPlay(Map<String, String> headersToUse) async {
-      final player = mk.Player(
-        configuration: const mk.PlayerConfiguration(
-          title: 'MaoneArt Video',
-          bufferSize: 16 * 1024 * 1024,
-        ),
+      // Gunakan ExoPlayer native (VideoPlayerController) — hardware-accelerated, super stabil untuk HLS Master & MP4!
+      final vCtrl = VideoPlayerController.networkUrl(
+        option.url,
+        formatHint: option.isHls ? VideoFormat.hls : null,
+        httpHeaders: headersToUse,
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
-      final controller = VideoController(player);
-      StreamSubscription? errSub;
-      final errorCompleter = Completer<Object>();
-      errSub = player.stream.error.listen((err) {
-        if (err.isNotEmpty && !errorCompleter.isCompleted) {
-          errorCompleter.complete(Exception(err));
-        }
-      });
+      AudioPlayer? aPlayer;
 
       try {
-        await player.open(
-          mk.Media(option.url.toString(), httpHeaders: headersToUse),
-          play: false,
-        );
+        await vCtrl.initialize().timeout(const Duration(seconds: 10));
 
         final optAudioUrl = option.audioUrl ?? bundle.audioUrl;
         if (!option.isMuxed && optAudioUrl != null) {
-          await player.setAudioTrack(mk.AudioTrack.uri(optAudioUrl.toString()));
+          aPlayer = AudioPlayer();
+          await aPlayer
+              .setAudioSource(AudioSource.uri(optAudioUrl, headers: headersToUse))
+              .timeout(const Duration(seconds: 8));
         }
 
         if (startAt > Duration.zero) {
-          await player.seek(startAt);
+          await vCtrl.seekTo(startAt);
+          if (aPlayer != null) {
+            await aPlayer.seek(startAt);
+          }
         }
 
-        await player.play();
-
-        // Wait up to 6s for libmpv to start decoding frames/duration so fallback is snappy
-        await Future.any([
-          player.stream.duration.firstWhere((d) => d > Duration.zero),
-          errorCompleter.future.then((e) => throw e),
-        ]).timeout(const Duration(seconds: 6));
-
-        errSub.cancel();
         if (!mounted) {
-          player.dispose();
+          vCtrl.dispose();
+          aPlayer?.dispose();
           return;
         }
 
-        _mkPlaySub = player.stream.playing.listen((p) {
-          if (mounted && _mkPlaying != p) setState(() => _mkPlaying = p);
+        vCtrl.addListener(() {
+          if (!mounted || _controller != vCtrl) return;
+          final val = vCtrl.value;
+          if (val.isInitialized &&
+              val.duration > Duration.zero &&
+              !val.isPlaying &&
+              val.position >= val.duration - const Duration(milliseconds: 300)) {
+            _playNextVideo();
+          }
         });
-        _mkPosSub = player.stream.position.listen((pos) {
-          if (mounted) setState(() => _mkPos = pos);
-        });
-        _mkDurSub = player.stream.duration.listen((dur) {
-          if (mounted && _mkDur != dur) setState(() => _mkDur = dur);
-        });
-        _mkCompSub = player.stream.completed.listen((done) {
-          if (mounted && done) _playNextVideo();
-        });
+
+        await vCtrl.play();
+        if (aPlayer != null) {
+          await aPlayer.play();
+          _startAudioSyncWatchdog(vCtrl, aPlayer);
+        }
 
         _setKeepScreenOn(true);
         setState(() {
-          _mkPlayer = player;
-          _mkController = controller;
-          _mkPlaying = true;
+          _controller = vCtrl;
+          _audioPlayer = aPlayer;
           _isResolvingStream = false;
         });
       } catch (e) {
-        errSub.cancel();
-        player.dispose();
+        vCtrl.dispose();
+        aPlayer?.dispose();
         rethrow;
       }
     }

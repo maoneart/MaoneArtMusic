@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.61+62 - 19 Desember 2026)
+## 🚀 Update Terbaru (v1.0.62+63 - 20 Desember 2026)
+- **Smart Anti-Repeat & Language-Aware Automix Radio (`MusicService` + `PlayerStateNotifier`)**:
+  - Menambahkan detektor bahasa/vibe `MusicService.isIndonesianSong` agar saat memutar lagu Pop/Band/OST Indonesia, tombol **Next** mengunci rekomendasi pada lagu Indonesia (tidak lagi nyasar ke lagu Inggris/barat), dan sebaliknya untuk lagu Inggris/barat.
+  - Mengatasi urutan Next yang statis & pengulangan artis yang sama (mis. Dewa 19 berulang) dengan **true randomization (`Random()`)**, batas ketat **maksimal 1 lagu per artis** per batch, penyaringan video kompilasi/full album, pembaruan client `WEB_REMIX` (`1.20260401.01.00`), bank query se-vibe dinamis, serta pengecualian otomatis **25 lagu & 8 artis terbaru** dari riwayat `StorageService.getRecent()` dan antrean aktif.
+
+### (v1.0.61+62 - 19 Desember 2026)
 - **Persistent Playback Session Restore (`StorageService` + `PlayerStateNotifier`)**:
   - Menyimpan otomatis sesi pemutaran terakhir (lagu aktif, hingga 50 lagu antrean/Queue, indeks aktif, dan posisi detik terakhir) ke `SharedPreferences` setiap kali lagu mulai diputar, di-pause, di-seek, antrean radio bertambah, serta berkala tiap 5 detik.
   - Saat aplikasi dibuka kembali setelah ditutup/di-kill, MiniPlayer dan antrean langsung dipulihkan di posisi detik terakhir; tekan Play otomatis melanjutkan lagu dari detik terakhir dan tombol Next/Previous/Queue langsung aktif untuk melanjutkan lagu-lagu lain (100% tanpa menyentuh core stream extraction engine yang terkunci).

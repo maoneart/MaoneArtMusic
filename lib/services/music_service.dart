@@ -1424,11 +1424,57 @@ class MusicService {
   /// 📻 Spotify / YouTube Music Automix Song Radio:
   /// Menghasilkan antrean lagu otomatis dari era, genre, dan vibe yang sama persis
   /// dengan LAGU & PENYANYI BERBEDA (bukan memutar ulang lagu yang sama beda versi/cover).
-  Future<List<Song>> getAutomixRadioSongs(Song anchorSong, {int limit = 20}) async {
-    final List<Song> diffArtistSongs = [];
+  static final RegExp _indoWordPattern = RegExp(
+    r'\b(cinta|rindu|hati|kamu|aku|kita|jangan|pergi|pulang|senja|bintang|hujan|malam|langit|waktu|kenangan|rasa|luka|bahagia|sendiri|dilan|ost|akustik|galau|kekasih|kasih|sayang|janji|selamanya|seperti|bukan|hanya|untuk|sampai|takkan|tiada|sementara|menanti|menunggu|bersama|terlalu|masih|sudah|pernah|biarkan|kembali|berhenti|berharap|sempurna|terbaik|terindah|indah|manis|pilu|tangis|doa|ibu|ayah|sahabat|teman|mimpi|dunia|jiwa|ragaku|dirimu|diriku|sebuah|kisah|klasik|separuh|nafas|kangen|pupus|risalah|roman|picisan|munajat|aku\s+milikmu|dewi|bidadari|tercipta|bertahan|sisa|tak\s+ingin|usai|komang|sial|pesan|terakhir|merasa|menyesal|sakit|patah|mati|hidup|lagu|koplo|dangdut|melayu|jawa|sunda|ambyar|tresno|ati|kowe|aku\s+ra)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _indoArtistPattern = RegExp(
+    r'(dewa\s*19|ahmad\s*dhani|noah|peterpan|sheila\s*on\s*7|tulus|mahalini|lyodra|tiara\s*andini|rizky\s*febian|pamungkas|hindia|\.feast|juicy\s*luicy|bernadya|nadin\s*amizah|fourtwnty|payung\s*teduh|nidji|padi|slank|ungu|armada|wali|kangen\s*band|st12|seventeen|letto|drive|samsons|kahitna|maliq|yovie|rossa|raisa|afgan|judika|virgoun|budi\s*doremi|fabio\s*asher|sal\s*priadi|the\s*panasdalam|panasdalam|danilla|fiersa\s*besari|naif|d\x27?masiv|kotak|repvblik|kerispatih|ada\s*band|gigi|andmesh|keisya\s*levronka|ziva\s*magnolya|anggi\s*marito|raimb\s*laode|raisa|isyana|kunto\s*aji|ardhito|reality\s*club|barasuara|efek\s*rumah\s*kaca|float|banda\s*neira|vierra|vierratale|geisha|goliath|setia\s*band|d\x27?bagindas|hijau\s*daun|bondan|ipeh|denny\s*caknan|happy\s*asmara|ndarboy|guyon\s*waton|aftershine|gilga|gildcoustic|musica\s*studio|aquarius|trinity\s*optima|hits\s*records|warner\s*music\s*indonesia|sony\s*music\s*indonesia|universal\s*music\s*indonesia|falcon\s*music|nagawara|nagaswara)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _englishWordPattern = RegExp(
+    r'\b(the|love|you|your|me|my|heart|night|day|time|life|world|never|gonna|give|want|need|know|feel|baby|girl|boy|back|away|stay|dream|eyes|fire|rain|home|alone|broken|forever|tonight|always|without|someone|nothing|everything|beautiful|believe|remember|waiting|falling|running|dancing|crying|goodbye|sorry|please|dont|don\x27t|cant|can\x27t|wont|won\x27t|with|from|into|over|under|through|about|before|after|again|still|just|only|more|like|that|this|what|when|where|here|there)\b',
+    caseSensitive: false,
+  );
+
+  /// Deteksi ringan bahasa/vibe lagu (true = Indonesia, false = Barat/Internasional)
+  static bool isIndonesianSong(Song song) {
+    final artist = song.artist;
+    final combined = '${song.title} ${song.artist} ${song.album}';
+    if (_indoArtistPattern.hasMatch(combined)) return true;
+    final indoHits = _indoWordPattern.allMatches(combined).length;
+    final engHits = _englishWordPattern.allMatches(song.title).length;
+    if (indoHits >= 1 && indoHits >= engHits) return true;
+    if (indoHits >= 2) return true;
+    // Nama artis lokal sering memakai kata "band", "project", atau kata Indo
+    if (artist.toLowerCase().contains('indonesia') || artist.toLowerCase().contains('indo')) {
+      return true;
+    }
+    return false;
+  }
+
+  Future<List<Song>> getAutomixRadioSongs(
+    Song anchorSong, {
+    int limit = 20,
+    Set<String>? excludeIds,
+    Set<String>? excludeArtists,
+  }) async {
+    final rng = Random();
+    final bool anchorIsIndo = isIndonesianSong(anchorSong);
+
+    final List<Song> matchedLangDiffArtist = [];
+    final List<Song> otherLangDiffArtist = [];
     final List<Song> sameArtistSongs = [];
-    final Set<String> seenIds = {anchorSong.id};
+    final Set<String> seenIds = {
+      anchorSong.id,
+      if (excludeIds != null) ...excludeIds,
+    };
     final Set<String> seenCoreTitles = {};
+    final Set<String> recentArtists = {
+      if (excludeArtists != null) ...excludeArtists.map(normalizeArtistName).where((e) => e.isNotEmpty),
+    };
 
     final anchorCoreTitle = normalizeCoreTitle(anchorSong.title, anchorSong.artist);
     if (anchorCoreTitle.isNotEmpty) {
@@ -1468,6 +1514,17 @@ class MusicService {
       final candCore = normalizeCoreTitle(candidate.title, candidate.artist);
       if (candCore.isEmpty || seenCoreTitles.contains(candCore)) return;
 
+      // Tolak video kompilasi/mix panjang (> 8 menit) atau medley full album
+      final lowTitle = candidate.title.toLowerCase();
+      if (lowTitle.contains('full album') ||
+          lowTitle.contains('nonstop') ||
+          lowTitle.contains('kompilasi') ||
+          lowTitle.contains('medley') ||
+          lowTitle.contains('1 jam') ||
+          lowTitle.contains('playlist')) {
+        return;
+      }
+
       // Cek juga apakah candCore beririsan kata utuh dengan anchorCoreTitle
       if (anchorCoreTitle.length >= 3 &&
           RegExp(r'\b' + RegExp.escape(anchorCoreTitle) + r'\b').hasMatch(candCore)) {
@@ -1481,14 +1538,21 @@ class MusicService {
           candNormArtist.isNotEmpty &&
           (candNormArtist.contains(anchorNormArtist) ||
               anchorNormArtist.contains(candNormArtist) ||
-              candidate.title.toLowerCase().contains(anchorNormArtist));
+              lowTitle.contains(anchorNormArtist));
 
       if (isSameArtist) {
         if (sameArtistSongs.length < 2) {
           sameArtistSongs.add(candidate);
         }
+        return;
+      }
+
+      // Kelompokkan berdasarkan kecocokan bahasa/vibe (Indonesia vs Barat/Inggris)
+      final bool candIsIndo = isIndonesianSong(candidate);
+      if (candIsIndo == anchorIsIndo) {
+        matchedLangDiffArtist.add(candidate);
       } else {
-        diffArtistSongs.add(candidate);
+        otherLangDiffArtist.add(candidate);
       }
     }
 
@@ -1499,9 +1563,9 @@ class MusicService {
           'context': {
             'client': {
               'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20240501.01.00',
-              'hl': 'id',
-              'gl': 'ID',
+              'clientVersion': '1.20260401.01.00',
+              'hl': anchorIsIndo ? 'id' : 'en',
+              'gl': anchorIsIndo ? 'ID' : 'US',
             }
           },
           'videoId': videoId,
@@ -1513,7 +1577,7 @@ class MusicService {
           uri,
           headers: {
             'Content-Type': 'application/json',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
             'Referer': 'https://music.youtube.com/',
           },
           body: payload,
@@ -1523,7 +1587,7 @@ class MusicService {
           final data = json.decode(res.body);
 
           void extractRadioVideos(dynamic obj) {
-            if (diffArtistSongs.length >= limit) return;
+            if (matchedLangDiffArtist.length >= limit * 2) return;
             if (obj is Map) {
               if (obj.containsKey('playlistPanelVideoRenderer')) {
                 final v = obj['playlistPanelVideoRenderer'] as Map?;
@@ -1572,7 +1636,7 @@ class MusicService {
                     final seconds = _parseDuration(lenText);
                     final formattedTitle = formatSongTitle(rawTitle);
 
-                    if (rawTitle.isNotEmpty && (seconds == 0 || (seconds >= 60 && seconds <= 480))) {
+                    if (rawTitle.isNotEmpty && (seconds == 0 || (seconds >= 60 && seconds <= 450))) {
                       addCandidateIfDistinct(Song(
                         id: 'yt_$vid',
                         youtubeId: vid,
@@ -1605,35 +1669,97 @@ class MusicService {
       }
     }
 
-    // 2. Jika lagu dari penyanyi berbeda masih kurang (< 6 lagu), perkaya dengan rekomendasi se-genre
-    if (diffArtistSongs.length < 6 && videoId != null && videoId.isNotEmpty) {
-      try {
-        final related = await getRelatedSongs(anchorSong, limit: 15);
-        for (final r in related) {
-          addCandidateIfDistinct(r);
-        }
-      } catch (_) {}
+    // 2. Jika lagu se-bahasa dari penyanyi berbeda masih kurang (< 10 lagu),
+    // perkaya dengan query acak se-genre & se-bahasa (bukan 1 query statis yang mengulang artis sama!)
+    if (matchedLangDiffArtist.length < 10) {
+      final cleanArt = anchorSong.artist
+          .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '')
+          .replaceAll('- Topic', '')
+          .replaceAll('Various Artists', '')
+          .trim();
+
+      final List<String> dynamicPool = anchorIsIndo
+          ? [
+              'lagu pop indonesia terbaru hits official',
+              'lagu indie akustik indonesia enak didengar',
+              'band pop indonesia nostalgia populer',
+              'lagu galau indonesia terpopuler spotify',
+              'lagu romantis indonesia akustik santai',
+              'ost film indonesia populer enak didengar',
+              if (cleanArt.isNotEmpty) 'lagu indonesia mirip $cleanArt',
+            ]
+          : [
+              'popular english pop songs hits official',
+              'chill indie pop english songs',
+              'best acoustic pop english songs',
+              'trending global pop songs official audio',
+              if (cleanArt.isNotEmpty) 'songs similar to $cleanArt',
+            ];
+
+      dynamicPool.shuffle(rng);
+      for (final q in dynamicPool.take(2)) {
+        if (matchedLangDiffArtist.length >= limit) break;
+        try {
+          final extra = await searchSongs(q, limit: 12);
+          extra.shuffle(rng);
+          for (final r in extra) {
+            addCandidateIfDistinct(r);
+          }
+        } catch (_) {}
+      }
     }
 
-    // 3. Susun antrean akhir: utamakan penyanyi & lagu berbeda yang se-genre!
-    // Hindari 2 lagu berturut-turut dari penyanyi yang sama
+    // 3. True Smart Randomization + Anti-Repeat Artis:
+    // Pisahkan artis segar (belum diputar belakangan) vs artis yang baru muncul, lalu acak masing-masing!
+    final List<Song> freshArtists = [];
+    final List<Song> cooledArtists = [];
+
+    for (final s in matchedLangDiffArtist) {
+      final normArt = normalizeArtistName(s.artist);
+      if (normArt.isNotEmpty && recentArtists.contains(normArt)) {
+        cooledArtists.add(s);
+      } else {
+        freshArtists.add(s);
+      }
+    }
+
+    freshArtists.shuffle(rng);
+    cooledArtists.shuffle(rng);
+    otherLangDiffArtist.shuffle(rng);
+    sameArtistSongs.shuffle(rng);
+
     final List<Song> finalQueue = [];
     final Map<String, int> artistCount = {};
 
-    for (final s in diffArtistSongs) {
-      final normArt = normalizeArtistName(s.artist);
-      final count = artistCount[normArt] ?? 0;
-      if (count < 2) {
+    void fillFrom(List<Song> pool, {required int maxPerArtist}) {
+      for (final s in pool) {
+        if (finalQueue.length >= limit) return;
+        final normArt = normalizeArtistName(s.artist);
+        final count = artistCount[normArt] ?? 0;
+        // Strict: maks 1 lagu per artis (kecuali jika stok sangat terbatas) & hindari artis berurutan
+        if (count >= maxPerArtist) continue;
+        if (finalQueue.isNotEmpty &&
+            normArt.isNotEmpty &&
+            normalizeArtistName(finalQueue.last.artist) == normArt) {
+          continue;
+        }
         finalQueue.add(s);
         artistCount[normArt] = count + 1;
       }
-      if (finalQueue.length >= limit - 2) break;
     }
 
-    // Sisipkan maksimal 1-2 lagu berbeda dari penyanyi awal di posisi belakang (setelah minimal 4 lagu penyanyi lain)
-    for (int i = 0; i < sameArtistSongs.length; i++) {
-      final insertPos = min(finalQueue.length, 4 + (i * 5));
-      finalQueue.insert(insertPos, sameArtistSongs[i]);
+    // Prioritas #1: Artis segar & bahasa/genre cocok (maks 1 lagu/artis)
+    fillFrom(freshArtists, maxPerArtist: 1);
+    // Prioritas #2: Artis se-bahasa lainnya jika masih kurang (maks 1 lagu/artis)
+    fillFrom(cooledArtists, maxPerArtist: 1);
+    // Prioritas #3: Jika benar-benar sangat sedikit (< 6), baru izinkan fallback lintas bahasa
+    if (finalQueue.length < 6) {
+      fillFrom(otherLangDiffArtist, maxPerArtist: 1);
+    }
+
+    // Sisipkan maksimal 1 lagu berbeda dari penyanyi awal jauh di belakang (posisi ke-6+)
+    if (sameArtistSongs.isNotEmpty && finalQueue.length >= 6) {
+      finalQueue.insert(6, sameArtistSongs.first);
     }
 
     if (finalQueue.isNotEmpty) {

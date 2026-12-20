@@ -589,9 +589,26 @@ class PlayerStateNotifier extends ChangeNotifier {
     _extendingQueueCompleter = Completer<void>();
 
     try {
+      // Kumpulkan ID lagu & artis dari antrean saat ini + 25 riwayat terbaru agar Next selalu beda & segar
+      final recentHistory = await _storageService.getRecent();
+      final excludeIds = <String>{
+        for (final s in _queue) s.id,
+        for (final s in _queue)
+          if (s.youtubeId != null) s.youtubeId!,
+        for (final s in recentHistory.take(25)) s.id,
+        for (final s in recentHistory.take(25))
+          if (s.youtubeId != null) s.youtubeId!,
+      };
+      final excludeArtists = <String>{
+        for (final s in _queue.reversed.take(8)) s.artist,
+        for (final s in recentHistory.take(8)) s.artist,
+      };
+
       final radioTracks = await _musicService.getAutomixRadioSongs(
         anchorSong,
         limit: 20,
+        excludeIds: excludeIds,
+        excludeArtists: excludeArtists,
       );
 
       if (radioTracks.isNotEmpty) {

@@ -278,11 +278,22 @@ class YoutubeHttpClient extends http.BaseClient {
     Map<String, String> headers = const {},
     bool validate = true,
   }) async {
-    final response = await head(url, headers: headers);
+    final uri = url is Uri ? url : Uri.parse(url.toString());
+    final response = await get(
+      uri,
+      headers: {
+        ...headers,
+        'Range': 'bytes=0-0',
+      },
+      validate: validate,
+    );
     if (_closed) throw HttpClientClosedException();
 
-    if (validate) {
-      _validateResponse(response, response.statusCode);
+    final contentRange = response.headers['content-range'];
+    if (contentRange != null && contentRange.contains('/')) {
+      final totalStr = contentRange.split('/').last.trim();
+      final total = int.tryParse(totalStr);
+      if (total != null && total > 0) return total;
     }
 
     return int.tryParse(response.headers['content-length'] ?? '');

@@ -132,11 +132,15 @@ class StreamClient {
           }
 
           // Must use the same User-Agent/headers the client used to obtain
-          // this URL, or googlevideo.com will return 403 even for a
-          // perfectly valid, PO-Token-exempt stream.
-          final response = await _httpClient.head(
+          // this URL, or googlevideo.com will return 403.
+          // Note: YouTube CDN now returns HTTP 403 to HEAD requests on VISIONOS
+          // stream URLs while GET with Range: bytes=0-1 returns HTTP 206.
+          final response = await _httpClient.get(
             streams.first.url,
-            headers: clientRequestHeaders(client),
+            headers: {
+              ...clientRequestHeaders(client),
+              'Range': 'bytes=0-1',
+            },
           );
           if (response.statusCode == 403) {
             throw YoutubeExplodeException(
@@ -263,9 +267,12 @@ class StreamClient {
     for (final candidate in _autoHeaderCandidates) {
       try {
         final candidateHeaders = clientRequestHeaders(candidate);
-        final response = await _httpClient.head(
+        final response = await _httpClient.get(
           streamInfo.url,
-          headers: candidateHeaders,
+          headers: {
+            ...candidateHeaders,
+            'Range': 'bytes=0-1',
+          },
         );
         if (response.statusCode != 403) {
           return candidateHeaders;

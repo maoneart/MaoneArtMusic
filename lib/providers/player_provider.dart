@@ -333,10 +333,14 @@ class PlayerStateNotifier extends ChangeNotifier {
     final int currentRequestId = ++_playRequestId;
     final List<Song>? targetQueue = newQueue ?? queue;
     _hasPendingRestoredSession = false;
+    _skipDebounceTimer?.cancel();
 
     if (!isAutoTransition) {
       _consecutiveAutoSkips = 0;
-      _player.stop();
+      try {
+        await _player.stop();
+      } catch (_) {}
+      if (_playRequestId != currentRequestId) return;
     }
 
     // 1. Queue Configuration

@@ -5,7 +5,12 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.64+65 - 31 Desember 2026)
+## 🚀 Update Terbaru (v1.0.65+66 - 31 Desember 2026)
+- **Fix Kritis Google CDN `HEAD -> 403` (Lagu Baru Gagal Ganti / Masih Putar Lagu Lama)**:
+  - `packages/youtube_explode_dart/lib/src/videos/streams/stream_client.dart` & `youtube_http_client.dart`: YouTube CDN (`googlevideo.com`) kini menolak seluruh metode `HEAD` pada URL klien `VISIONOS` dengan **HTTP 403 Forbidden**, sementara `GET` dengan `Range: bytes=0-1` mengembalikan **HTTP 206 Partial Content** (100% playable). Mengubah validasi stream di `StreamClient.getManifest()`, `_resolveHeadersFor()`, dan `getContentLength()` dari `HEAD` menjadi `GET Range: bytes=0-1` (2 byte saja) agar stream `VISIONOS` langsung lolos di percobaan #1.
+  - `lib/providers/player_provider.dart`: Menambahkan `_skipDebounceTimer?.cancel()` dan `await _player.stop()` (dengan guard `_playRequestId`) di awal `playSong()` agar lagu lama selalu berhenti seketika dan tidak pernah terus berputar/tertimpa saat pengguna memilih lagu baru.
+
+### (v1.0.64+65 - 31 Desember 2026)
 - **Zero-Jank 120fps Smooth UI ala Auvalys (100% Zero-Touch pada Core Streaming Engine Terkunci)**:
   - **Isolasi `positionNotifier` (`PlayerStateNotifier` + `MiniPlayer` + `PlayerScreen`)**: Memisahkan `positionStream` dari `notifyListeners()` global ke `ValueNotifier<Duration>` sehingga hanya `SeekBar`, `SyncedLyricsView`, `NeonVisualizerDeck`, dan mini progress bar yang ter-update per tick (menghilangkan rebuild storm 5–10x/detik di seluruh 11 layar utama).
   - **GPU-Cached Ambient Player Blur (`PlayerScreen`)**: Mengganti full-screen `BackdropFilter(sigma: 50)` yang berat di GPU setiap frame menjadi `RepaintBoundary` + `AnimatedSwitcher(420ms)` + `ImageFiltered(sigma: 28)` dengan `memCacheWidth: 180` (~10x lebih ringan saat swipe & scroll lirik).

@@ -11,6 +11,33 @@ import 'neon_visualizer.dart';
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({Key? key}) : super(key: key);
 
+  void _openPlayerScreen(BuildContext context) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black45,
+        transitionDuration: const Duration(milliseconds: 340),
+        reverseTransitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (context, animation, secondaryAnimation) => const PlayerScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+            reverseCurve: Curves.easeInCubic,
+          );
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved);
+          return SlideTransition(
+            position: slide,
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(playerProvider);
@@ -18,34 +45,32 @@ class MiniPlayer extends ConsumerWidget {
 
     if (song == null) return const SizedBox.shrink();
 
-    final libraryState = ref.watch(libraryProvider);
-    final isFavorite = libraryState.isFavorite(song);
+    final isFavorite = ref.watch(libraryProvider.select((lib) => lib.isFavorite(song)));
+    final durationMs = playerState.duration.inMilliseconds;
 
-    final double progress = (playerState.duration.inMilliseconds > 0)
-        ? (playerState.position.inMilliseconds / playerState.duration.inMilliseconds).clamp(0.0, 1.0)
-        : 0.0;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-      child: GestureDetector(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (context) => const PlayerScreen()),
-          );
-        },
-        onHorizontalDragEnd: (details) {
-          if (details.primaryVelocity != null) {
-            if (details.primaryVelocity! < -200) {
-              ref.read(playerProvider).next();
-            } else if (details.primaryVelocity! > 200) {
-              ref.read(playerProvider).previous();
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+        child: GestureDetector(
+          onTap: () => _openPlayerScreen(context),
+          onVerticalDragEnd: (details) {
+            if ((details.primaryVelocity ?? 0) < -180) {
+              _openPlayerScreen(context);
             }
-          }
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          },
+          onHorizontalDragEnd: (details) {
+            if (details.primaryVelocity != null) {
+              if (details.primaryVelocity! < -200) {
+                ref.read(playerProvider).next();
+              } else if (details.primaryVelocity! > 200) {
+                ref.read(playerProvider).previous();
+              }
+            }
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
@@ -106,12 +131,15 @@ class MiniPlayer extends ConsumerWidget {
                                     SizedBox(
                                       width: 14,
                                       height: 10,
-                                      child: NeonMiniVisualizerStrip(
-                                        isPlaying: true,
-                                        position: playerState.position,
-                                        barCount: 4,
-                                        height: 10,
-                                        glowColor: MaoneArtTheme.primaryCyan,
+                                      child: ValueListenableBuilder<Duration>(
+                                        valueListenable: playerState.positionNotifier,
+                                        builder: (context, pos, _) => NeonMiniVisualizerStrip(
+                                          isPlaying: true,
+                                          position: pos,
+                                          barCount: 4,
+                                          height: 10,
+                                          glowColor: MaoneArtTheme.primaryCyan,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -192,7 +220,7 @@ class MiniPlayer extends ConsumerWidget {
                     ),
                   ),
 
-                  // Bottom Mini Gradient Progress Bar
+                  // Bottom Mini Gradient Progress Bar (isolated from full MiniPlayer rebuilds)
                   Positioned(
                     left: 0,
                     right: 0,
@@ -200,18 +228,26 @@ class MiniPlayer extends ConsumerWidget {
                     child: Container(
                       height: 2.5,
                       color: Colors.white.withOpacity(0.08),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: progress,
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [MaoneArtTheme.primaryCyan, MaoneArtTheme.primaryPurple],
+                      child: ValueListenableBuilder<Duration>(
+                        valueListenable: playerState.positionNotifier,
+                        builder: (context, pos, _) {
+                          final double progress = (durationMs > 0)
+                              ? (pos.inMilliseconds / durationMs).clamp(0.0, 1.0)
+                              : 0.0;
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: progress,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [MaoneArtTheme.primaryCyan, MaoneArtTheme.primaryPurple],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -221,6 +257,7 @@ class MiniPlayer extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

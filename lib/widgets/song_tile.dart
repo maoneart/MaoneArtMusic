@@ -43,7 +43,7 @@ class SongTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isOffline = ref.watch(libraryProvider).isOffline(song);
+    final isOffline = ref.watch(libraryProvider.select((l) => l.isOffline(song)));
     final isLight = MaoneArtTheme.isLight(context);
     final accent = MaoneArtTheme.accent(context);
     final textPrimary = MaoneArtTheme.textPrimary(context);
@@ -57,8 +57,9 @@ class SongTile extends ConsumerWidget {
         ? (isLight ? accent.withOpacity(0.08) : accent.withOpacity(0.14))
         : MaoneArtTheme.cardBg(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
       child: Material(
         color: activeBg,
         borderRadius: BorderRadius.circular(14),
@@ -239,6 +240,7 @@ class SongTile extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

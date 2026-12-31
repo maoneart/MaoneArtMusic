@@ -51,6 +51,20 @@ void main() async {
   runApp(const ProviderScope(child: MaoneArtMusicApp()));
 }
 
+class _SmoothScrollBehavior extends MaterialScrollBehavior {
+  const _SmoothScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(
+      BuildContext context, Widget child, ScrollableDetails details) {
+    return child;
+  }
+}
+
 class MaoneArtMusicApp extends ConsumerWidget {
   const MaoneArtMusicApp({Key? key}) : super(key: key);
 
@@ -68,6 +82,7 @@ class MaoneArtMusicApp extends ConsumerWidget {
     return MaterialApp(
       title: 'MaoneArt Music',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _SmoothScrollBehavior(),
       theme: MaoneArtTheme.buildLightTheme(accentTheme),
       darkTheme: MaoneArtTheme.buildDarkTheme(accentTheme),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
@@ -150,43 +165,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 SafeArea(
                   top: false,
                   minimum: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: MaoneArtTheme.borderCol(context),
-                          width: 0.9,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.12 : 0.48),
-                            blurRadius: 22,
-                            spreadRadius: 1,
-                            offset: const Offset(0, 6),
+                  child: RepaintBoundary(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: MaoneArtTheme.borderCol(context),
+                            width: 0.9,
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                            decoration: BoxDecoration(
-                              color: MaoneArtTheme.isLight(context)
-                                  ? Colors.white.withOpacity(0.88)
-                                  : const Color(0xFF1C1C1E).withOpacity(0.88),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(MaoneArtTheme.isLight(context) ? 0.12 : 0.48),
+                              blurRadius: 18,
+                              spreadRadius: 1,
+                              offset: const Offset(0, 6),
                             ),
-                            child: Row(
-                              children: [
-                                _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, "Home"),
-                                _buildNavItem(1, Icons.search_rounded, Icons.search_outlined, "Cari"),
-                                _buildNavItem(2, Icons.play_circle_filled_rounded, Icons.play_circle_outline_rounded, "Video"),
-                                _buildNavItem(3, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
-                                _buildNavItem(4, Icons.settings_rounded, Icons.settings_outlined, "Atur"),
-                              ],
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: MaoneArtTheme.isLight(context)
+                                    ? Colors.white.withOpacity(0.90)
+                                    : const Color(0xFF1C1C1E).withOpacity(0.90),
+                              ),
+                              child: Row(
+                                children: [
+                                  _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, "Home"),
+                                  _buildNavItem(1, Icons.search_rounded, Icons.search_outlined, "Cari"),
+                                  _buildNavItem(2, Icons.play_circle_filled_rounded, Icons.play_circle_outline_rounded, "Video"),
+                                  _buildNavItem(3, Icons.library_music_rounded, Icons.library_music_outlined, "Koleksi"),
+                                  _buildNavItem(4, Icons.settings_rounded, Icons.settings_outlined, "Atur"),
+                                ],
+                              ),
                             ),
                           ),
                         ),

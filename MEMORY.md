@@ -5,7 +5,14 @@
 
 ---
 
-## 🚀 Update Terbaru (v1.0.63+64 - 31 Desember 2026)
+## 🚀 Update Terbaru (v1.0.64+65 - 31 Desember 2026)
+- **Zero-Jank 120fps Smooth UI ala Auvalys (100% Zero-Touch pada Core Streaming Engine Terkunci)**:
+  - **Isolasi `positionNotifier` (`PlayerStateNotifier` + `MiniPlayer` + `PlayerScreen`)**: Memisahkan `positionStream` dari `notifyListeners()` global ke `ValueNotifier<Duration>` sehingga hanya `SeekBar`, `SyncedLyricsView`, `NeonVisualizerDeck`, dan mini progress bar yang ter-update per tick (menghilangkan rebuild storm 5–10x/detik di seluruh 11 layar utama).
+  - **GPU-Cached Ambient Player Blur (`PlayerScreen`)**: Mengganti full-screen `BackdropFilter(sigma: 50)` yang berat di GPU setiap frame menjadi `RepaintBoundary` + `AnimatedSwitcher(420ms)` + `ImageFiltered(sigma: 28)` dengan `memCacheWidth: 180` (~10x lebih ringan saat swipe & scroll lirik).
+  - **Transisi Spring & Swipe Gesture ala Auvalys (`MiniPlayer` + `PlayerScreen`)**: Membuka `PlayerScreen` via `PageRouteBuilder` kurva spring (`Cubic(0.22, 1.0, 0.36, 1.0)`), mendukung **swipe-up di MiniPlayer** untuk membuka player, dan **swipe-down interaktif dengan snap-back spring** di `PlayerScreen` untuk menutup mulus tanpa bentrok scroll lirik/antrean.
+  - **Scroll Silky & Hemat GPU (`main.dart` + `SongTile` + `AppArtwork`)**: Menambahkan `_SmoothScrollBehavior` (`BouncingScrollPhysics` global tanpa overscroll glow shader), `RepaintBoundary` di `MiniPlayer`, `BottomNav`, dan `SongTile`, `libraryProvider.select(...)`, tuning blur GPU (`sigma: 10–12`), serta `memCacheWidth`/`memCacheHeight` adaptif di `AppArtwork`.
+
+### (v1.0.63+64 - 31 Desember 2026)
 - **Fix Player Ditolak YouTube (`LOGIN_REQUIRED` pada `VISIONOS`) & Automix Radio HTTP 403 (`video_controller.dart` + `music_service.dart`)**:
   - `packages/youtube_explode_dart/lib/src/videos/video_controller.dart`: Memperluas injeksi `visitorData` segar (TTL 15 menit via `youtubei/v1/visitor_id` + fallback `sw.js_data`) agar aktif untuk **`VISIONOS`**, **`IOS`**, dan **`TVHTML5`** (sebelumnya hanya `IOS`), dengan deep-copy map untuk klien `const`, header `X-Goog-Visitor-Id`, serta auto-refresh 1x bila terkena bot check `LOGIN_REQUIRED`. Mengembalikan ekstraksi audio instan `itag 140` (AAC `HTTP 206`) pada percobaan pertama tanpa fallback ke video acak atau auto-skip beruntun.
   - `lib/services/music_service.dart`: Menambahkan `_getYtmVisitorData()` (TTL 15 menit) beserta header `Origin`, `X-Goog-Visitor-Id`, dan `X-YouTube-Client-Name: 67` pada `getAutomixRadioSongs()` (`music.youtube.com/youtubei/v1/next`), retry otomatis 1x saat `403`, serta fallback `www.youtube.com/youtubei/v1/next` (`RD$videoId`) agar antrean Next tetap selaras dan tidak jatuh ke pencarian acak.

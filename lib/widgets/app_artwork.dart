@@ -44,12 +44,20 @@ class AppArtwork extends StatelessWidget {
       return _buildFallback(context);
     }
 
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final cacheW = width.isFinite ? (width * dpr).round().clamp(64, 960) : null;
+    final cacheH = height.isFinite ? (height * dpr).round().clamp(64, 960) : null;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: CachedNetworkImage(
         imageUrl: artworkUrl,
         width: width,
         height: height,
+        memCacheWidth: cacheW,
+        memCacheHeight: cacheH,
+        fadeInDuration: const Duration(milliseconds: 160),
+        fadeOutDuration: const Duration(milliseconds: 100),
         fit: BoxFit.cover,
         placeholder: (context, url) => Container(
           width: width,

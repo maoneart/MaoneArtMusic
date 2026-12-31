@@ -30,6 +30,8 @@ class PlayerStateNotifier extends ChangeNotifier {
   PlayerLoadingStatus _status = PlayerLoadingStatus.idle;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
+  /// Isolated high-frequency position notifier (prevents 5-10x/sec full-screen rebuild storms)
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier<Duration>(Duration.zero);
   bool _isShuffle = false;
   MusicRepeatMode _repeatMode = MusicRepeatMode.off;
   String _audioQuality = 'high'; // 'high', 'medium', 'low'
@@ -117,6 +119,7 @@ class PlayerStateNotifier extends ChangeNotifier {
             : Duration.zero;
         final clampedPos = saved.position > maxPos ? Duration.zero : saved.position;
         _position = clampedPos;
+        positionNotifier.value = clampedPos;
         _pendingResumePosition = clampedPos;
         _pendingResumeSongId = saved.song.id;
         _hasPendingRestoredSession = true;
@@ -133,6 +136,7 @@ class PlayerStateNotifier extends ChangeNotifier {
         _currentIndex = 0;
         _duration = Duration(seconds: recent.first.durationSeconds);
         _position = Duration.zero;
+        positionNotifier.value = Duration.zero;
         _pendingResumePosition = null;
         _hasPendingRestoredSession = true;
         _status = PlayerLoadingStatus.paused;
@@ -169,7 +173,7 @@ class PlayerStateNotifier extends ChangeNotifier {
     _player.positionStream.listen((pos) {
       if (_hasPendingRestoredSession && !_player.playing) return;
       _position = pos;
-      notifyListeners();
+      positionNotifier.value = pos;
 
       // 💾 Simpan posisi sesi pemutaran berkala tiap 5 detik (non-blocking)
       if (_player.playing && _currentSong != null) {
@@ -373,6 +377,7 @@ class PlayerStateNotifier extends ChangeNotifier {
     // 3. Instant UI Status Update
     _status = PlayerLoadingStatus.loading;
     _position = Duration.zero;
+    positionNotifier.value = Duration.zero;
     _duration = Duration(seconds: _currentSong!.durationSeconds);
     _errorMessage = null;
     _currentLyrics = null;
@@ -797,15 +802,15 @@ class PlayerStateNotifier extends ChangeNotifier {
   Future<void> seek(Duration position) async {
     if (_hasPendingRestoredSession && _player.processingState == ProcessingState.idle) {
       _position = position;
+      positionNotifier.value = position;
       _pendingResumePosition = position;
       _persistPlaybackSession(force: true);
-      notifyListeners();
       return;
     }
     await _player.seek(position);
     _position = position;
+    positionNotifier.value = position;
     _persistPlaybackSession(force: true);
-    notifyListeners();
   }
 
   Future<void> next({bool isAuto = false}) async {
@@ -835,6 +840,7 @@ class PlayerStateNotifier extends ChangeNotifier {
     _currentSong = _queue[_currentIndex];
     _status = PlayerLoadingStatus.loading;
     _position = Duration.zero;
+    positionNotifier.value = Duration.zero;
     _duration = Duration(seconds: _currentSong!.durationSeconds);
     notifyListeners();
 
@@ -861,6 +867,7 @@ class PlayerStateNotifier extends ChangeNotifier {
     _currentSong = _queue[_currentIndex];
     _status = PlayerLoadingStatus.loading;
     _position = Duration.zero;
+    positionNotifier.value = Duration.zero;
     _duration = Duration(seconds: _currentSong!.durationSeconds);
     notifyListeners();
 
@@ -1117,6 +1124,7 @@ class PlayerStateNotifier extends ChangeNotifier {
   @override
   void dispose() {
     _skipDebounceTimer?.cancel();
+    positionNotifier.dispose();
     _fallbackPlayer?.dispose();
     super.dispose();
   }

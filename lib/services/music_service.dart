@@ -25,6 +25,47 @@ final RegExp _trailingNoisePattern = RegExp(
 
 class MusicService {
   static final YoutubeExplode _yt = YoutubeExplode();
+  static String? _cachedYtmVisitorData;
+  static DateTime? _ytmVisitorFetchedAt;
+
+  /// Ambil visitorData segar dari YouTube Music / YouTube InnerTube (anti-403 pada /next Automix)
+  static Future<String> _getYtmVisitorData({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedYtmVisitorData != null &&
+        _cachedYtmVisitorData!.isNotEmpty &&
+        _ytmVisitorFetchedAt != null &&
+        DateTime.now().difference(_ytmVisitorFetchedAt!).inMinutes < 15) {
+      return _cachedYtmVisitorData!;
+    }
+    try {
+      final res = await http.post(
+        Uri.parse('https://music.youtube.com/youtubei/v1/visitor_id?prettyPrint=false'),
+        headers: const {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Origin': 'https://music.youtube.com',
+        },
+        body: json.encode({
+          'context': {
+            'client': {
+              'clientName': 'WEB_REMIX',
+              'clientVersion': '1.20260401.01.00',
+            }
+          }
+        }),
+      ).timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final data = json.decode(res.body);
+        final vd = data['responseContext']?['visitorData']?.toString() ?? '';
+        if (vd.isNotEmpty) {
+          _cachedYtmVisitorData = vd;
+          _ytmVisitorFetchedAt = DateTime.now();
+          return vd;
+        }
+      }
+    } catch (_) {}
+    return _cachedYtmVisitorData ?? '';
+  }
 
   /// Musify Title Cleaner: Strips noise like '(Official Video)', '[4K]', 'Lyrics', etc.
   static String formatSongTitle(String title) {
@@ -1557,112 +1598,155 @@ class MusicService {
     }
 
     if (videoId != null && videoId.isNotEmpty) {
-      try {
-        final uri = Uri.parse('https://music.youtube.com/youtubei/v1/next');
-        final payload = json.encode({
-          'context': {
-            'client': {
-              'clientName': 'WEB_REMIX',
-              'clientVersion': '1.20260401.01.00',
-              'hl': anchorIsIndo ? 'id' : 'en',
-              'gl': anchorIsIndo ? 'ID' : 'US',
-            }
-          },
-          'videoId': videoId,
-          'playlistId': 'RDAMVM$videoId',
-          'isAudioOnly': true,
-        });
+      void extractRadioVideos(dynamic obj) {
+        if (matchedLangDiffArtist.length >= limit * 2) return;
+        if (obj is Map) {
+          if (obj.containsKey('playlistPanelVideoRenderer')) {
+            final v = obj['playlistPanelVideoRenderer'] as Map?;
+            if (v != null) {
+              final vid = v['videoId'] as String?;
+              if (vid != null && vid.isNotEmpty && vid != videoId) {
+                String rawTitle = '';
+                if (v['title'] is Map) {
+                  final runs = v['title']['runs'] as List?;
+                  if (runs != null && runs.isNotEmpty) {
+                    rawTitle = runs[0]['text'] as String? ?? '';
+                  } else if (v['title']['simpleText'] != null) {
+                    rawTitle = v['title']['simpleText'] as String? ?? '';
+                  }
+                }
 
-        final res = await http.post(
-          uri,
-          headers: {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-            'Referer': 'https://music.youtube.com/',
-          },
-          body: payload,
-        ).timeout(const Duration(seconds: 7));
+                String rawArtist = '';
+                if (v['shortBylineText'] is Map) {
+                  final runs = v['shortBylineText']['runs'] as List?;
+                  if (runs != null && runs.isNotEmpty) {
+                    rawArtist = runs[0]['text'] as String? ?? '';
+                  }
+                }
+                if (rawArtist.isEmpty && v['longBylineText'] is Map) {
+                  final runs = v['longBylineText']['runs'] as List?;
+                  if (runs != null && runs.isNotEmpty) {
+                    rawArtist = runs[0]['text'] as String? ?? '';
+                  }
+                }
+
+                String lenText = '';
+                if (v['lengthText'] is Map) {
+                  final runs = v['lengthText']['runs'] as List?;
+                  if (runs != null && runs.isNotEmpty) {
+                    lenText = runs[0]['text'] as String? ?? '';
+                  } else if (v['lengthText']['simpleText'] != null) {
+                    lenText = v['lengthText']['simpleText'] as String? ?? '';
+                  }
+                }
+
+                final thumbnails = v['thumbnail']?['thumbnails'] as List? ?? [];
+                final thumb = thumbnails.isNotEmpty
+                    ? (thumbnails.last['url'] as String? ?? 'https://i.ytimg.com/vi/$vid/hqdefault.jpg')
+                    : 'https://i.ytimg.com/vi/$vid/hqdefault.jpg';
+
+                final seconds = _parseDuration(lenText);
+                final formattedTitle = formatSongTitle(rawTitle);
+
+                if (rawTitle.isNotEmpty && (seconds == 0 || (seconds >= 60 && seconds <= 450))) {
+                  addCandidateIfDistinct(Song(
+                    id: 'yt_$vid',
+                    youtubeId: vid,
+                    title: formattedTitle.isNotEmpty ? formattedTitle : rawTitle,
+                    artist: rawArtist.isNotEmpty ? rawArtist : 'Various Artists',
+                    album: 'Automix Radio',
+                    artworkUrl: thumb,
+                    durationSeconds: seconds,
+                    isLive: lenText.toLowerCase().contains('live'),
+                  ));
+                }
+              }
+            }
+          } else {
+            for (final val in obj.values) {
+              extractRadioVideos(val);
+            }
+          }
+        } else if (obj is List) {
+          for (final item in obj) {
+            extractRadioVideos(item);
+          }
+        }
+      }
+
+      try {
+        Future<http.Response> fetchYtmNext(String vd) {
+          final uri = Uri.parse('https://music.youtube.com/youtubei/v1/next?prettyPrint=false');
+          final payload = json.encode({
+            'context': {
+              'client': {
+                'clientName': 'WEB_REMIX',
+                'clientVersion': '1.20260401.01.00',
+                'hl': anchorIsIndo ? 'id' : 'en',
+                'gl': anchorIsIndo ? 'ID' : 'US',
+                if (vd.isNotEmpty) 'visitorData': vd,
+              }
+            },
+            'videoId': videoId,
+            'playlistId': 'RDAMVM$videoId',
+            'isAudioOnly': true,
+          });
+          return http.post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              'Origin': 'https://music.youtube.com',
+              'Referer': 'https://music.youtube.com/',
+              'X-YouTube-Client-Name': '67',
+              'X-YouTube-Client-Version': '1.20260401.01.00',
+              if (vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
+            },
+            body: payload,
+          ).timeout(const Duration(seconds: 7));
+        }
+
+        var vd = await _getYtmVisitorData();
+        var res = await fetchYtmNext(vd);
+
+        // Jika kena 403 karena visitorData lama/flag, segarkan sekali lalu retry
+        if (res.statusCode == 403) {
+          vd = await _getYtmVisitorData(forceRefresh: true);
+          res = await fetchYtmNext(vd);
+        }
 
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
-
-          void extractRadioVideos(dynamic obj) {
-            if (matchedLangDiffArtist.length >= limit * 2) return;
-            if (obj is Map) {
-              if (obj.containsKey('playlistPanelVideoRenderer')) {
-                final v = obj['playlistPanelVideoRenderer'] as Map?;
-                if (v != null) {
-                  final vid = v['videoId'] as String?;
-                  if (vid != null && vid.isNotEmpty && vid != videoId) {
-                    String rawTitle = '';
-                    if (v['title'] is Map) {
-                      final runs = v['title']['runs'] as List?;
-                      if (runs != null && runs.isNotEmpty) {
-                        rawTitle = runs[0]['text'] as String? ?? '';
-                      } else if (v['title']['simpleText'] != null) {
-                        rawTitle = v['title']['simpleText'] as String? ?? '';
-                      }
-                    }
-
-                    String rawArtist = '';
-                    if (v['shortBylineText'] is Map) {
-                      final runs = v['shortBylineText']['runs'] as List?;
-                      if (runs != null && runs.isNotEmpty) {
-                        rawArtist = runs[0]['text'] as String? ?? '';
-                      }
-                    }
-                    if (rawArtist.isEmpty && v['longBylineText'] is Map) {
-                      final runs = v['longBylineText']['runs'] as List?;
-                      if (runs != null && runs.isNotEmpty) {
-                        rawArtist = runs[0]['text'] as String? ?? '';
-                      }
-                    }
-
-                    String lenText = '';
-                    if (v['lengthText'] is Map) {
-                      final runs = v['lengthText']['runs'] as List?;
-                      if (runs != null && runs.isNotEmpty) {
-                        lenText = runs[0]['text'] as String? ?? '';
-                      } else if (v['lengthText']['simpleText'] != null) {
-                        lenText = v['lengthText']['simpleText'] as String? ?? '';
-                      }
-                    }
-
-                    final thumbnails = v['thumbnail']?['thumbnails'] as List? ?? [];
-                    final thumb = thumbnails.isNotEmpty
-                        ? (thumbnails.last['url'] as String? ?? 'https://i.ytimg.com/vi/$vid/hqdefault.jpg')
-                        : 'https://i.ytimg.com/vi/$vid/hqdefault.jpg';
-
-                    final seconds = _parseDuration(lenText);
-                    final formattedTitle = formatSongTitle(rawTitle);
-
-                    if (rawTitle.isNotEmpty && (seconds == 0 || (seconds >= 60 && seconds <= 450))) {
-                      addCandidateIfDistinct(Song(
-                        id: 'yt_$vid',
-                        youtubeId: vid,
-                        title: formattedTitle.isNotEmpty ? formattedTitle : rawTitle,
-                        artist: rawArtist.isNotEmpty ? rawArtist : 'Various Artists',
-                        album: 'Automix Radio',
-                        artworkUrl: thumb,
-                        durationSeconds: seconds,
-                        isLive: lenText.toLowerCase().contains('live'),
-                      ));
-                    }
-                  }
-                }
-              } else {
-                for (final val in obj.values) {
-                  extractRadioVideos(val);
-                }
-              }
-            } else if (obj is List) {
-              for (final item in obj) {
-                extractRadioVideos(item);
-              }
-            }
-          }
-
           extractRadioVideos(data);
+        }
+
+        // Fallback: YouTube WEB /next RD$videoId jika YTM /next tidak mengembalikan track
+        if (matchedLangDiffArtist.isEmpty && otherLangDiffArtist.isEmpty) {
+          final webRes = await http.post(
+            Uri.parse('https://www.youtube.com/youtubei/v1/next?prettyPrint=false'),
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              'Origin': 'https://www.youtube.com',
+              if (vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
+            },
+            body: json.encode({
+              'context': {
+                'client': {
+                  'clientName': 'WEB',
+                  'clientVersion': '2.20260708.00.00',
+                  'hl': anchorIsIndo ? 'id' : 'en',
+                  'gl': anchorIsIndo ? 'ID' : 'US',
+                  if (vd.isNotEmpty) 'visitorData': vd,
+                }
+              },
+              'videoId': videoId,
+              'playlistId': 'RD$videoId',
+            }),
+          ).timeout(const Duration(seconds: 6));
+          if (webRes.statusCode == 200) {
+            extractRadioVideos(json.decode(webRes.body));
+          }
         }
       } catch (e) {
         print('Automix radio error: $e');

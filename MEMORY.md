@@ -1,11 +1,16 @@
 # Project Memory — MaoneArt Music (`/sdcard/www/MaoneArtMusic`)
 
 > **Flutter Glassmorphic Music Streaming Client**  
-> **Terakhir diperbarui**: 19 Desember 2026
+> **Terakhir diperbarui**: 31 Desember 2026
 
 ---
 
-## 🚀 Update Terbaru (v1.0.62+63 - 20 Desember 2026)
+## 🚀 Update Terbaru (v1.0.63+64 - 31 Desember 2026)
+- **Fix Player Ditolak YouTube (`LOGIN_REQUIRED` pada `VISIONOS`) & Automix Radio HTTP 403 (`video_controller.dart` + `music_service.dart`)**:
+  - `packages/youtube_explode_dart/lib/src/videos/video_controller.dart`: Memperluas injeksi `visitorData` segar (TTL 15 menit via `youtubei/v1/visitor_id` + fallback `sw.js_data`) agar aktif untuk **`VISIONOS`**, **`IOS`**, dan **`TVHTML5`** (sebelumnya hanya `IOS`), dengan deep-copy map untuk klien `const`, header `X-Goog-Visitor-Id`, serta auto-refresh 1x bila terkena bot check `LOGIN_REQUIRED`. Mengembalikan ekstraksi audio instan `itag 140` (AAC `HTTP 206`) pada percobaan pertama tanpa fallback ke video acak atau auto-skip beruntun.
+  - `lib/services/music_service.dart`: Menambahkan `_getYtmVisitorData()` (TTL 15 menit) beserta header `Origin`, `X-Goog-Visitor-Id`, dan `X-YouTube-Client-Name: 67` pada `getAutomixRadioSongs()` (`music.youtube.com/youtubei/v1/next`), retry otomatis 1x saat `403`, serta fallback `www.youtube.com/youtubei/v1/next` (`RD$videoId`) agar antrean Next tetap selaras dan tidak jatuh ke pencarian acak.
+
+### (v1.0.62+63 - 20 Desember 2026)
 - **Smart Anti-Repeat & Language-Aware Automix Radio (`MusicService` + `PlayerStateNotifier`)**:
   - Menambahkan detektor bahasa/vibe `MusicService.isIndonesianSong` agar saat memutar lagu Pop/Band/OST Indonesia, tombol **Next** mengunci rekomendasi pada lagu Indonesia (tidak lagi nyasar ke lagu Inggris/barat), dan sebaliknya untuk lagu Inggris/barat.
   - Mengatasi urutan Next yang statis & pengulangan artis yang sama (mis. Dewa 19 berulang) dengan **true randomization (`Random()`)**, batas ketat **maksimal 1 lagu per artis** per batch, penyaringan video kompilasi/full album, pembaruan client `WEB_REMIX` (`1.20260401.01.00`), bank query se-vibe dinamis, serta pengecualian otomatis **25 lagu & 8 artis terbaru** dari riwayat `StorageService.getRecent()` dan antrean aktif.

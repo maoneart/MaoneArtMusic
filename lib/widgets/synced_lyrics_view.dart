@@ -10,6 +10,7 @@ class SyncedLyricsView extends StatefulWidget {
   final Duration currentPosition;
   final ValueChanged<Duration> onSeek;
   final bool isLoading;
+  final VoidCallback? onRetry;
 
   const SyncedLyricsView({
     Key? key,
@@ -18,6 +19,7 @@ class SyncedLyricsView extends StatefulWidget {
     required this.currentPosition,
     required this.onSeek,
     this.isLoading = false,
+    this.onRetry,
   }) : super(key: key);
 
   @override
@@ -322,16 +324,46 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
         );
       }
 
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.lyrics_outlined, size: 48, color: Colors.white30),
-            SizedBox(height: 12),
-            Text(
-              "Lirik sinkron belum tersedia untuk lagu ini",
+            const Icon(Icons.lyrics_outlined, size: 48, color: Colors.white30),
+            const SizedBox(height: 12),
+            const Text(
+              "Lirik belum tersedia untuk lagu ini",
               style: TextStyle(color: Colors.white54, fontSize: 14),
             ),
+            if (widget.onRetry != null) ...[
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: widget.onRetry,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.refresh_rounded, color: Colors.white, size: 16),
+                      SizedBox(width: 6),
+                      Text(
+                        "Cari Ulang Lirik",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );

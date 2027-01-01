@@ -355,11 +355,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                   tooltip: "Lirik",
                   onPressed: () {
+                    final willShow = !_showLyrics;
                     setState(() {
-                      _showLyrics = !_showLyrics;
+                      _showLyrics = willShow;
                       _showQueue = false;
                       _showVisualizer = false;
                     });
+                    if (willShow) {
+                      ref.read(playerProvider).ensureLyricsLoaded();
+                    }
                   },
                 ),
                 IconButton(
@@ -665,11 +669,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
                 tooltip: "Lirik Sinkron",
                 onPressed: () {
+                  final willShow = !_showLyrics;
                   setState(() {
-                    _showLyrics = !_showLyrics;
+                    _showLyrics = willShow;
                     _showQueue = false;
                     _showVisualizer = false;
                   });
+                  if (willShow) {
+                    ref.read(playerProvider).ensureLyricsLoaded();
+                  }
                 },
               ),
               IconButton(
@@ -1505,6 +1513,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 currentPosition: pos,
                 onSeek: (p) => ref.read(playerProvider).seek(p),
                 isLoading: playerState.isLoadingLyrics,
+                onRetry: () => ref.read(playerProvider).reloadLyrics(forceRefresh: true),
               ),
             ),
           ),

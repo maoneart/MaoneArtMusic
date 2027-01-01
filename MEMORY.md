@@ -1,11 +1,20 @@
 # Project Memory — MaoneArt Music (`/sdcard/www/MaoneArtMusic`)
 
 > **Flutter Glassmorphic Music Streaming Client**  
-> **Terakhir diperbarui**: 31 Desember 2026
+> **Terakhir diperbarui**: 1 Januari 2027
 
 ---
 
-## 🚀 Update Terbaru (v1.0.65+66 - 31 Desember 2026)
+## 🚀 Update Terbaru (v1.0.66+67 - 1 Januari 2027)
+- **Upgrade Total Mesin Pencari Lirik (Parallel Fast Race + Anti-Race Condition + Offline Cache)**:
+  - `lib/services/music_service.dart`: Menerima `videoId` asli dari lagu yang diputar langsung ke `getSongLyrics()` (tanpa search ulang), menjalankan **Tier 1 Parallel Race** antara **LRCLIB Smart-Scored** (`get` + `search?q=` + `search?track_name=` dengan `User-Agent` resmi serta skor pencocokan artis/judul/durasi — mengatasi lagu Indonesia ber-artist nama channel/label seperti *Nagaswara Official*, *HITS Records*, *Musica Studio's*, *RC Music*) dan **YouTube Music Official Lyrics (`MPLYt...`)** dengan `visitorData` segar & `WEB_REMIX 1.20260401.01.00`, diikuti **Tier 2 Parallel Fallback** (`KuGou` + `Lyrics.ovh` + `YouTube Closed Captions` langsung dari `videoId`). Menghapus sumber mati (`SimpMusic 403` & `NetEase`).
+  - `lib/providers/player_provider.dart`: Menambahkan `_lyricsRequestId` guard (mengatasi race condition saat skip lagu yang memutus loading lirik lagu baru), RAM + disk cache (`SharedPreferences` `yt_lyrics_cache_<id>`) untuk muat 0ms bahkan offline, `ensureLyricsLoaded()`, dan `reloadLyrics(forceRefresh: true)`.
+  - `lib/views/player_screen.dart` & `lib/widgets/synced_lyrics_view.dart`: Otomatis memanggil `ensureLyricsLoaded()` saat membuka panel Lirik (termasuk sesi restored) dan menambahkan tombol **"Cari Ulang Lirik"** di layar kosong.
+- **Perbaikan 2 Edge Case Playback (Zero-Touch Core Extraction Engine)**:
+  - **Mid-Song Self-Healing Recovery (`> 5 detik`)**: Saat koneksi drop / pindah Wi-Fi ⇄ 4G di tengah lagu, player menyegarkan token & melanjutkan tepat di detik terakhir (`_pendingResumePosition`) alih-alih auto-skip.
+  - **Karaoke Stream Headers**: `toggleKaraokeMode()` kini mengambil token-matched headers menggunakan `targetKaraoke.youtubeId ?? targetKaraoke.id`.
+
+### (v1.0.65+66 - 31 Desember 2026)
 - **Fix Kritis Google CDN `HEAD -> 403` (Lagu Baru Gagal Ganti / Masih Putar Lagu Lama)**:
   - `packages/youtube_explode_dart/lib/src/videos/streams/stream_client.dart` & `youtube_http_client.dart`: YouTube CDN (`googlevideo.com`) kini menolak seluruh metode `HEAD` pada URL klien `VISIONOS` dengan **HTTP 403 Forbidden**, sementara `GET` dengan `Range: bytes=0-1` mengembalikan **HTTP 206 Partial Content** (100% playable). Mengubah validasi stream di `StreamClient.getManifest()`, `_resolveHeadersFor()`, dan `getContentLength()` dari `HEAD` menjadi `GET Range: bytes=0-1` (2 byte saja) agar stream `VISIONOS` langsung lolos di percobaan #1.
   - `lib/providers/player_provider.dart`: Menambahkan `_skipDebounceTimer?.cancel()` dan `await _player.stop()` (dengan guard `_playRequestId`) di awal `playSong()` agar lagu lama selalu berhenti seketika dan tidak pernah terus berputar/tertimpa saat pengguna memilih lagu baru.

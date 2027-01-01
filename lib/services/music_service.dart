@@ -956,147 +956,313 @@ class MusicService {
     return songs;
   }
 
-  /// Fetch lyrics from LRCLIB API with multi-tier cascade fallback and duration matching
-  Future<String?> getSongLyrics(String title, String artist, {int? durationSeconds}) async {
+  static const Map<String, String> _lrclibHeaders = {
+    'User-Agent': 'MaoneArtMusic/1.0.66 (https://maoneart.my.id)',
+    'Accept': 'application/json',
+  };
+
+  static final RegExp _lrcTimestampCheck = RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]');
+
+  static final RegExp _channelLabelNoise = RegExp(
+    r'\b(official|records?|music|musik|musikindo|channel|tv|vevo|topic|'
+    r'production|productions|entertainment|ent|studio\x27?s?|media|label|'
+    r'indonesia|indo|live|acoustic|akustik|band)\b',
+    caseSensitive: false,
+  );
+
+  /// Fetch lyrics with fast parallel race (LRCLIB smart-scored + YouTube Music Official by videoId)
+  /// followed by secondary fallbacks (KuGou + Lyrics.ovh + YouTube Closed Captions)
+  Future<String?> getSongLyrics(
+    String title,
+    String artist, {
+    int? durationSeconds,
+    String? videoId,
+  }) async {
     final cleanTitle = formatSongTitle(title);
-    final cleanArtist = artist
+    final rawCleanArtist = artist
         .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), '')
         .replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s*•.*$'), '')
         .replaceAll(RegExp(r'\s*(feat\.?|ft\.?|featuring)\s+.*$', caseSensitive: false), '')
         .trim();
-    final coreTitle = normalizeCoreTitle(cleanTitle, cleanArtist);
+    final primaryArtist = rawCleanArtist
+        .split(RegExp(r'\s*[,&×x]\s*|\s+dan\s+', caseSensitive: false))
+        .first
+        .trim();
+    final strippedArtist = primaryArtist
+        .replaceAll(_channelLabelNoise, ' ')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    final cleanArtist = strippedArtist.length >= 2 ? strippedArtist : primaryArtist;
+
+    final coreTitle = normalizeCoreTitle(cleanTitle, rawCleanArtist);
     final queryTitle = coreTitle.isNotEmpty ? coreTitle : cleanTitle;
 
-    // Extract real artist & title when YouTube official video uses "Artist - Title" & channel name as artist
-    final List<({String artist, String title})> pairs = [
-      (artist: cleanArtist, title: queryTitle),
-    ];
-    final dashParts = cleanTitle.split(RegExp(r'\s+[-–|]\s+'));
+    // Extract candidate (artist, title) pairs — handles "Artist - Title" & label-named channels
+    final List<({String artist, String title})> pairs = [];
+    void addPair(String a, String t) {
+      final na = a.trim();
+      final nt = t.trim();
+      if (nt.isEmpty) return;
+      if (!pairs.any((p) => p.artist.toLowerCase() == na.toLowerCase() && p.title.toLowerCase() == nt.toLowerCase())) {
+        pairs.add((artist: na, title: nt));
+      }
+    }
+
+    final dashParts = cleanTitle.split(RegExp(r'\s+[-–—|]\s+'));
     if (dashParts.length >= 2) {
       final left = dashParts.first.trim();
       final right = dashParts.sublist(1).join(' ').trim();
       if (left.isNotEmpty && right.isNotEmpty) {
-        pairs.add((artist: left, title: right));
-        pairs.add((artist: right, title: left));
+        addPair(left, right);
+        addPair(right, left);
       }
     }
+    addPair(cleanArtist, cleanTitle);
+    if (queryTitle.toLowerCase() != cleanTitle.toLowerCase()) {
+      addPair(cleanArtist, queryTitle);
+    }
+    if (rawCleanArtist.toLowerCase() != cleanArtist.toLowerCase()) {
+      addPair(rawCleanArtist, cleanTitle);
+    }
 
-    // 1. Exact LRCLIB match with duration filter across extracted artist/title pairs
-    for (final p in pairs) {
-      if (p.artist.isEmpty || p.title.isEmpty) continue;
+    // Resolve clean 11-char YouTube videoId directly from the playing Song if available
+    String resolvedVid = (videoId ?? '').trim();
+    if (resolvedVid.startsWith('yt_')) {
+      resolvedVid = resolvedVid.substring(3);
+    }
+
+    // ── TIER 1: Parallel Fast Race (LRCLIB Smart + YouTube Music Official) ──
+    // Runs concurrently so total latency is ~0.5–1.5s instead of 20s+ sequential waterfall.
+    final tier1Futures = <Future<String?>>[
+      _fetchLrclibBest(
+        pairs,
+        cleanTitle: cleanTitle,
+        queryTitle: queryTitle,
+        cleanArtist: cleanArtist,
+        durationSeconds: durationSeconds,
+      ),
+      if (resolvedVid.length == 11)
+        _fetchYtMusicOfficialLyrics(resolvedVid)
+      else
+        Future<String?>.value(null),
+    ];
+
+    final tier1Results = await Future.wait(tier1Futures);
+    final lrclibResult = tier1Results[0];
+    final ytmResult = tier1Results[1];
+
+    // Prefer synced LRC from either provider first
+    if (lrclibResult != null && _lrcTimestampCheck.hasMatch(lrclibResult)) {
+      return lrclibResult;
+    }
+    if (ytmResult != null && _lrcTimestampCheck.hasMatch(ytmResult)) {
+      return ytmResult;
+    }
+    // Otherwise return clean plain lyrics (YTM Official is authoritative for ID/Indo tracks)
+    if (ytmResult != null && ytmResult.trim().isNotEmpty) {
+      return ytmResult;
+    }
+    if (lrclibResult != null && lrclibResult.trim().isNotEmpty) {
+      return lrclibResult;
+    }
+
+    // ── TIER 2: Parallel Secondary Fallbacks (YTM search->lyrics if no vid, KuGou, Lyrics.ovh, YT CC) ──
+    final primaryPair = pairs.isNotEmpty ? pairs.first : (artist: cleanArtist, title: queryTitle);
+    final searchStr = '${primaryPair.title} ${primaryPair.artist}'.trim();
+
+    String? fallbackVid = resolvedVid.length == 11 ? resolvedVid : null;
+    if (fallbackVid == null && searchStr.isNotEmpty) {
       try {
-        String url = 'https://lrclib.net/api/get?artist_name=${Uri.encodeComponent(p.artist)}&track_name=${Uri.encodeComponent(p.title)}';
-        if (durationSeconds != null && durationSeconds > 0) {
+        final ytmSongs = await searchSongs(searchStr, limit: 2).timeout(const Duration(seconds: 4));
+        if (ytmSongs.isNotEmpty) {
+          final v = ytmSongs.first.youtubeId ?? '';
+          if (v.length == 11) fallbackVid = v;
+        }
+      } catch (_) {}
+    }
+
+    final tier2Results = await Future.wait<String?>([
+      if (fallbackVid != null && fallbackVid != resolvedVid)
+        _fetchYtMusicOfficialLyrics(fallbackVid)
+      else
+        Future<String?>.value(null),
+      _fetchKuGouLyrics(searchStr, durationSeconds: durationSeconds),
+      _fetchLyricsOvh(pairs),
+      _fetchYoutubeClosedCaptions(fallbackVid, queryTitle, cleanArtist),
+    ]);
+
+    // Prefer synced LRC among Tier 2 results, else first non-empty plain lyrics
+    for (final r in tier2Results) {
+      if (r != null && _lrcTimestampCheck.hasMatch(r)) return r;
+    }
+    for (final r in tier2Results) {
+      if (r != null && r.trim().isNotEmpty) return r;
+    }
+
+    return null;
+  }
+
+  /// Smart parallel LRCLIB fetcher: runs exact get + combined search + track_name search
+  /// and ranks candidates by artist overlap, title match, duration closeness, and synced LRC availability.
+  Future<String?> _fetchLrclibBest(
+    List<({String artist, String title})> pairs, {
+    required String cleanTitle,
+    required String queryTitle,
+    required String cleanArtist,
+    int? durationSeconds,
+  }) async {
+    final first = pairs.isNotEmpty ? pairs.first : (artist: cleanArtist, title: queryTitle);
+    final trackQuery = queryTitle.isNotEmpty ? queryTitle : cleanTitle;
+
+    Future<String?> tryExactGet(({String artist, String title}) p, {bool withDuration = true}) async {
+      if (p.artist.isEmpty || p.title.isEmpty) return null;
+      try {
+        var url =
+            'https://lrclib.net/api/get?artist_name=${Uri.encodeComponent(p.artist)}&track_name=${Uri.encodeComponent(p.title)}';
+        if (withDuration && durationSeconds != null && durationSeconds > 0) {
           url += '&duration=$durationSeconds';
         }
-        final uri = Uri.parse(url);
-        final res = await http.get(uri).timeout(const Duration(seconds: 4));
+        final res = await http.get(Uri.parse(url), headers: _lrclibHeaders).timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
-          final synced = data['syncedLyrics'];
-          if (synced != null && synced.toString().isNotEmpty) return synced;
-          final plain = data['plainLyrics'];
-          if (plain != null && plain.toString().isNotEmpty) return plain;
+          final synced = data['syncedLyrics']?.toString().trim();
+          if (synced != null && synced.isNotEmpty) return synced;
+          final plain = data['plainLyrics']?.toString().trim();
+          if (plain != null && plain.isNotEmpty) return plain;
         }
       } catch (_) {}
+      return null;
     }
 
-    // 2. Exact LRCLIB match without duration
-    for (final p in pairs) {
-      if (p.artist.isEmpty || p.title.isEmpty) continue;
+    Future<List<Map<String, dynamic>>> searchList(String url) async {
       try {
-        final uri = Uri.parse(
-          'https://lrclib.net/api/get?artist_name=${Uri.encodeComponent(p.artist)}&track_name=${Uri.encodeComponent(p.title)}',
-        );
-        final res = await http.get(uri).timeout(const Duration(seconds: 3));
+        final res = await http.get(Uri.parse(url), headers: _lrclibHeaders).timeout(const Duration(seconds: 5));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
-          final synced = data['syncedLyrics'];
-          if (synced != null && synced.toString().isNotEmpty) return synced;
-          final plain = data['plainLyrics'];
-          if (plain != null && plain.toString().isNotEmpty) return plain;
-        }
-      } catch (_) {}
-    }
-
-    // 3. LRCLIB query search sorted by closest duration match
-    for (final p in pairs) {
-      final q = '${p.title} ${p.artist}'.trim();
-      if (q.isEmpty) continue;
-      try {
-        final queryUri = Uri.parse(
-          'https://lrclib.net/api/search?q=${Uri.encodeComponent(q)}',
-        );
-        final res = await http.get(queryUri).timeout(const Duration(seconds: 4));
-        if (res.statusCode == 200) {
-          final data = json.decode(res.body);
-          if (data is List && data.isNotEmpty) {
-            if (durationSeconds != null && durationSeconds > 0) {
-              data.sort((a, b) {
-                final durA = (a['duration'] as num?)?.toDouble() ?? 0.0;
-                final durB = (b['duration'] as num?)?.toDouble() ?? 0.0;
-                final diffA = (durA - durationSeconds).abs();
-                final diffB = (durB - durationSeconds).abs();
-                return diffA.compareTo(diffB);
-              });
-            }
-
-            for (final item in data) {
-              final synced = item['syncedLyrics'];
-              if (synced != null && synced.toString().isNotEmpty) return synced;
-            }
-            final plain = data[0]['plainLyrics'];
-            if (plain != null && plain.toString().isNotEmpty) return plain;
+          if (data is List) {
+            return data.whereType<Map<String, dynamic>>().toList();
           }
         }
       } catch (_) {}
+      return const [];
     }
 
-    // 4. LRCLIB title only search (with normalized core title fallback)
-    for (final t in {cleanTitle, queryTitle}) {
-      if (t.isEmpty) continue;
-      try {
-        final titleUri = Uri.parse(
-          'https://lrclib.net/api/search?q=${Uri.encodeComponent(t)}',
-        );
-        final res = await http.get(titleUri).timeout(const Duration(seconds: 4));
-        if (res.statusCode == 200) {
-          final data = json.decode(res.body);
-          if (data is List && data.isNotEmpty) {
-            for (final item in data) {
-              final synced = item['syncedLyrics'];
-              if (synced != null && synced.toString().isNotEmpty) return synced;
-            }
-            final plain = data[0]['plainLyrics'];
-            if (plain != null && plain.toString().isNotEmpty) return plain;
+    // Launch exact get + q search + track_name search in parallel
+    final qCombined = '${first.title} ${first.artist}'.trim();
+    final parallelResults = await Future.wait<dynamic>([
+      tryExactGet(first, withDuration: true),
+      if (pairs.length > 1) tryExactGet(pairs[1], withDuration: false) else Future<String?>.value(null),
+      if (qCombined.isNotEmpty)
+        searchList('https://lrclib.net/api/search?q=${Uri.encodeComponent(qCombined)}')
+      else
+        Future.value(<Map<String, dynamic>>[]),
+      if (trackQuery.isNotEmpty)
+        searchList('https://lrclib.net/api/search?track_name=${Uri.encodeComponent(trackQuery)}')
+      else
+        Future.value(<Map<String, dynamic>>[]),
+    ]);
+
+    // If exact get returned synced lyrics, return immediately!
+    for (int i = 0; i < 2; i++) {
+      final exact = parallelResults[i] as String?;
+      if (exact != null && _lrcTimestampCheck.hasMatch(exact)) return exact;
+    }
+
+    // Combine and score all search hits
+    final combined = <Map<String, dynamic>>[
+      ...(parallelResults[2] as List<Map<String, dynamic>>),
+      ...(parallelResults[3] as List<Map<String, dynamic>>),
+    ];
+
+    if (combined.isNotEmpty) {
+      final artistTokens = normalizeArtistName(cleanArtist)
+          .split(' ')
+          .where((w) => w.length >= 2)
+          .toSet();
+      final titleTokens = normalizeCoreTitle(cleanTitle, cleanArtist)
+          .split(' ')
+          .where((w) => w.length >= 2)
+          .toSet();
+
+      int scoreItem(Map<String, dynamic> item) {
+        final synced = item['syncedLyrics']?.toString().trim() ?? '';
+        final plain = item['plainLyrics']?.toString().trim() ?? '';
+        if (synced.isEmpty && plain.isEmpty) return -9999;
+
+        int score = synced.isNotEmpty ? 40 : 10;
+
+        final itemArtist = normalizeArtistName(item['artistName']?.toString() ?? '');
+        final itemTrack = normalizeCoreTitle(item['trackName']?.toString() ?? '', itemArtist);
+
+        // Artist token match bonus
+        int artistHits = 0;
+        for (final tok in artistTokens) {
+          if (itemArtist.contains(tok)) artistHits++;
+        }
+        if (artistTokens.isNotEmpty && artistHits > 0) {
+          score += 50 + (artistHits * 15);
+        }
+
+        // Title match bonus
+        if (titleTokens.isNotEmpty) {
+          int titleHits = 0;
+          for (final tok in titleTokens) {
+            if (itemTrack.contains(tok)) titleHits++;
+          }
+          if (titleHits == titleTokens.length) {
+            score += 40;
+          } else if (titleHits > 0) {
+            score += titleHits * 12;
+          } else {
+            score -= 40;
           }
         }
-      } catch (_) {}
-    }
 
-    // 4.5. BetterLyrics-style parallel multi-source (SimpMusic + YTM InnerTube + KuGou + NetEase)
-    try {
-      final firstPair = pairs.last; // prefer extracted Artist - Title if present
-      final ytmQuery = '${firstPair.title} ${firstPair.artist}'.trim();
-      final searchStr = ytmQuery.isNotEmpty ? ytmQuery : cleanTitle;
+        // Duration proximity bonus (crucial when artist was a record label channel!)
+        if (durationSeconds != null && durationSeconds > 0) {
+          final itemDur = (item['duration'] as num?)?.toDouble() ?? 0.0;
+          if (itemDur > 0) {
+            final diff = (itemDur - durationSeconds).abs();
+            if (diff <= 3) {
+              score += 45;
+            } else if (diff <= 8) {
+              score += 30;
+            } else if (diff <= 15) {
+              score += 12;
+            } else if (diff > 35) {
+              score -= 35;
+            }
+          }
+        }
 
-      final ytmSongs = await searchSongs(searchStr, limit: 2)
-          .timeout(const Duration(seconds: 4));
-      final vid = ytmSongs.isNotEmpty ? (ytmSongs.first.youtubeId ?? '') : '';
-
-      final results = await Future.wait([
-        if (vid.isNotEmpty) _fetchSimpMusicLyrics(vid),
-        if (vid.isNotEmpty) _fetchYtMusicOfficialLyrics(vid),
-        _fetchKuGouLyrics(searchStr, durationSeconds: durationSeconds),
-        _fetchNetEaseLyrics(searchStr),
-      ]);
-      for (final r in results) {
-        if (r != null && r.trim().isNotEmpty) return r;
+        return score;
       }
-    } catch (_) {}
 
-    // 5. Fallback to Lyrics.ovh plain lyrics if previous sources have no entry
-    for (final p in pairs) {
+      combined.sort((a, b) => scoreItem(b).compareTo(scoreItem(a)));
+      final best = combined.first;
+      final bestScore = scoreItem(best);
+
+      // Accept match if artist matched, duration matched closely, or title matched well
+      if (bestScore >= 40) {
+        final synced = best['syncedLyrics']?.toString().trim();
+        if (synced != null && synced.isNotEmpty) return synced;
+        final plain = best['plainLyrics']?.toString().trim();
+        if (plain != null && plain.isNotEmpty) return plain;
+      }
+    }
+
+    // Fallback to plain lyrics from exact get if any
+    for (int i = 0; i < 2; i++) {
+      final exact = parallelResults[i] as String?;
+      if (exact != null && exact.isNotEmpty) return exact;
+    }
+
+    return null;
+  }
+
+  Future<String?> _fetchLyricsOvh(List<({String artist, String title})> pairs) async {
+    for (final p in pairs.take(2)) {
       if (p.artist.isEmpty || p.title.isEmpty) continue;
       try {
         final ovhUri = Uri.parse(
@@ -1110,48 +1276,66 @@ class MusicService {
         }
       } catch (_) {}
     }
+    return null;
+  }
 
-    // 6. Fallback to YouTube Closed Captions / Official Subtitles (converted to synced LRC)
+  Future<String?> _fetchYoutubeClosedCaptions(
+    String? directVideoId,
+    String queryTitle,
+    String cleanArtist,
+  ) async {
+    Future<String?> extractCaptionsForId(VideoId id) async {
+      try {
+        final ccManifest = await _yt.videos.closedCaptions
+            .getManifest(id)
+            .timeout(const Duration(seconds: 4));
+        if (ccManifest.tracks.isEmpty) return null;
+
+        final tracks = ccManifest.tracks;
+        final chosen = tracks.firstWhere(
+          (t) => !t.isAutoGenerated && (t.language.code == 'id' || t.language.code == 'en'),
+          orElse: () => tracks.firstWhere(
+            (t) => !t.isAutoGenerated,
+            orElse: () => tracks.first,
+          ),
+        );
+
+        final trackData = await _yt.videos.closedCaptions
+            .get(chosen)
+            .timeout(const Duration(seconds: 4));
+        if (trackData.captions.isEmpty) return null;
+
+        final buf = StringBuffer();
+        for (final c in trackData.captions) {
+          final cleanLine = c.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+          if (cleanLine.isEmpty) continue;
+          final mm = c.offset.inMinutes.toString().padLeft(2, '0');
+          final ss = (c.offset.inSeconds % 60).toString().padLeft(2, '0');
+          final xx = ((c.offset.inMilliseconds % 1000) ~/ 10).toString().padLeft(2, '0');
+          buf.writeln('[$mm:$ss.$xx] $cleanLine');
+        }
+        final lrc = buf.toString().trim();
+        return lrc.isNotEmpty ? lrc : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    // 1. Try captions directly on the playing video first
+    if (directVideoId != null && directVideoId.length == 11) {
+      final direct = await extractCaptionsForId(VideoId(directVideoId));
+      if (direct != null) return direct;
+    }
+
+    // 2. Fallback: search lyric video captions
     try {
       final ytQuery = '$queryTitle ${cleanArtist.isNotEmpty ? cleanArtist : ''} lirik'.trim();
       final searchRes = await _yt.search.search(ytQuery).timeout(const Duration(seconds: 5));
-      for (final v in searchRes.take(3)) {
-        try {
-          final ccManifest = await _yt.videos.closedCaptions
-              .getManifest(v.id)
-              .timeout(const Duration(seconds: 4));
-          if (ccManifest.tracks.isEmpty) continue;
-
-          // Prefer manual (non-auto) Indonesian or English subtitles
-          final tracks = ccManifest.tracks;
-          final chosen = tracks.firstWhere(
-            (t) => !t.isAutoGenerated && (t.language.code == 'id' || t.language.code == 'en'),
-            orElse: () => tracks.firstWhere(
-              (t) => !t.isAutoGenerated,
-              orElse: () => tracks.first,
-            ),
-          );
-
-          final trackData = await _yt.videos.closedCaptions
-              .get(chosen)
-              .timeout(const Duration(seconds: 4));
-          if (trackData.captions.isEmpty) continue;
-
-          final buf = StringBuffer();
-          for (final c in trackData.captions) {
-            final cleanLine = c.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-            if (cleanLine.isEmpty) continue;
-            final mm = c.offset.inMinutes.toString().padLeft(2, '0');
-            final ss = (c.offset.inSeconds % 60).toString().padLeft(2, '0');
-            final xx = ((c.offset.inMilliseconds % 1000) ~/ 10).toString().padLeft(2, '0');
-            buf.writeln('[$mm:$ss.$xx] $cleanLine');
-          }
-          final lrc = buf.toString().trim();
-          if (lrc.isNotEmpty) return lrc;
-        } catch (_) {}
+      for (final v in searchRes.take(2)) {
+        final cc = await extractCaptionsForId(v.id);
+        if (cc != null) return cc;
       }
     } catch (_) {}
-
     return null;
   }
 
@@ -1189,75 +1373,27 @@ class MusicService {
     return null;
   }
 
-  /// NetEase Cloud Music LRC Lyrics (BetterLyrics / LiriQo provider)
-  Future<String?> _fetchNetEaseLyrics(String query) async {
-    if (query.trim().isEmpty) return null;
-    try {
-      final searchUri = Uri.parse(
-        'https://music.163.com/api/search/get/web?s=${Uri.encodeComponent(query)}&type=1&limit=3',
-      );
-      final searchRes = await http
-          .get(searchUri, headers: const {'Referer': 'https://music.163.com/'})
-          .timeout(const Duration(seconds: 4));
-      if (searchRes.statusCode != 200) return null;
-      final data = json.decode(searchRes.body);
-      final songs = data['result']?['songs'];
-      if (songs is! List || songs.isEmpty) return null;
-
-      final songId = songs.first['id']?.toString() ?? '';
-      if (songId.isEmpty) return null;
-
-      final lrcUri = Uri.parse('https://music.163.com/api/song/lyric?id=$songId&lv=1&tv=-1');
-      final lrcRes = await http
-          .get(lrcUri, headers: const {'Referer': 'https://music.163.com/'})
-          .timeout(const Duration(seconds: 4));
-      if (lrcRes.statusCode != 200) return null;
-      final lrcJson = json.decode(lrcRes.body);
-      final lrc = lrcJson['lrc']?['lyric']?.toString().trim();
-      if (lrc != null && lrc.isNotEmpty) return lrc;
-    } catch (_) {}
-    return null;
-  }
-
-  /// SimpMusic Community Lyrics API (maps YouTube videoId -> synced LRC / plain lyrics)
-  Future<String?> _fetchSimpMusicLyrics(String videoId) async {
-    try {
-      final uri = Uri.parse('https://api-lyrics.simpmusic.org/v1/$videoId');
-      final res = await http.get(uri).timeout(const Duration(seconds: 4));
-      if (res.statusCode == 200) {
-        final decoded = json.decode(res.body);
-        final list = decoded is Map ? decoded['data'] : decoded;
-        if (list is List && list.isNotEmpty) {
-          for (final item in list) {
-            if (item is Map) {
-              final synced = item['syncedLyrics']?.toString().trim();
-              if (synced != null && synced.isNotEmpty) return synced;
-            }
-          }
-          for (final item in list) {
-            if (item is Map) {
-              final plain = item['plainLyrics']?.toString().trim();
-              if (plain != null && plain.isNotEmpty) return plain;
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-
   /// YouTube Music Official InnerTube Lyrics (2-step: youtubei/v1/next -> youtubei/v1/browse MPLYt...)
+  /// Uses fresh visitorData + current WEB_REMIX clientVersion (anti-403 & ID/EN coverage)
   Future<String?> _fetchYtMusicOfficialLyrics(String videoId) async {
     try {
-      const headers = {
+      final vd = await _getYtmVisitorData();
+      final headers = <String, String>{
         'Content-Type': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         'Origin': 'https://music.youtube.com',
+        'Referer': 'https://music.youtube.com/',
+        'X-YouTube-Client-Name': '67',
+        'X-YouTube-Client-Version': '1.20260401.01.00',
+        if (vd.isNotEmpty) 'X-Goog-Visitor-Id': vd,
       };
-      const context = {
+      final context = {
         'client': {
           'clientName': 'WEB_REMIX',
-          'clientVersion': '1.20240401.01.00',
+          'clientVersion': '1.20260401.01.00',
+          'hl': 'id',
+          'gl': 'ID',
+          if (vd.isNotEmpty) 'visitorData': vd,
         },
       };
 
@@ -1267,7 +1403,7 @@ class MusicService {
             headers: headers,
             body: json.encode({'context': context, 'videoId': videoId}),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 5));
       if (nextRes.statusCode != 200) return null;
 
       final nextJson = json.decode(nextRes.body);
@@ -1280,7 +1416,7 @@ class MusicService {
             headers: headers,
             body: json.encode({'context': context, 'browseId': browseId}),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 5));
       if (browseRes.statusCode != 200) return null;
 
       final browseJson = json.decode(browseRes.body);

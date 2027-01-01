@@ -42,6 +42,8 @@ class PlayerStateNotifier extends ChangeNotifier {
   bool _isLoadingLyrics = false;
   bool _isPlayingOffline = false;
   int _playRequestId = 0;
+  int _lyricsRequestId = 0;
+  static final Map<String, String> _lyricsMemoryCache = {};
   int _consecutiveAutoSkips = 0;
   String? _retriedSongId;
   bool _isExtendingQueue = false;
@@ -223,10 +225,15 @@ class PlayerStateNotifier extends ChangeNotifier {
         if (_status == PlayerLoadingStatus.playing || _status == PlayerLoadingStatus.loading) {
           if (_currentSong != null) {
             final song = _currentSong!;
-            // ⚡ Self-Healing Retry: Jika stream putus di awal lagu karena cache basi / IP berubah,
-            // bersihkan cache dan coba muat ulang lagu yang sama terlebih dahulu sebelum auto-next!
-            if (_position.inSeconds < 5 && _retriedSongId != song.id) {
+            // ⚡ Self-Healing Retry di posisi mana pun (awal maupun tengah lagu saat ganti Wi-Fi ⇄ 4G):
+            // bersihkan cache basi & muat ulang lagu yang sama lalu lanjutkan di detik terakhir!
+            if (_retriedSongId != song.id) {
               _retriedSongId = song.id;
+              final resumePos = _position;
+              if (resumePos.inSeconds >= 3) {
+                _pendingResumePosition = resumePos;
+                _pendingResumeSongId = song.id;
+              }
               YoutubeAudioExtractor.clearCache();
               YoutubeAudioExtractor.evict(song.id);
               Future.delayed(const Duration(milliseconds: 250), () {
@@ -387,6 +394,8 @@ class PlayerStateNotifier extends ChangeNotifier {
     _currentLyrics = null;
     _parsedLyrics = [];
     _plainLyrics = null;
+    _isLoadingLyrics = false;
+    _lyricsRequestId++;
     _isPlayingOffline = false;
     _isKaraokeMode = false;
     _isSearchingKaraoke = false;
@@ -543,12 +552,17 @@ class PlayerStateNotifier extends ChangeNotifier {
       }
     });
 
-    // B. Muat lirik tanpa mengganggu bandwidth audio awal (setelah 1 detik)
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (_currentSong?.id == song.id) {
-        _loadLyricsAsync(song);
-      }
-    });
+    // B. Muat lirik cepat (0ms jika sudah di cache, atau 350ms agar tidak ganggu handshake audio awal)
+    final cachedKey = song.youtubeId ?? song.id;
+    if (_lyricsMemoryCache.containsKey(cachedKey)) {
+      _loadLyricsAsync(song);
+    } else {
+      Future.delayed(const Duration(milliseconds: 350), () {
+        if (_currentSong?.id == song.id) {
+          _loadLyricsAsync(song);
+        }
+      });
+    }
 
     // C. Otomatis simpan ke cache lokal setelah audio stabil berputar (3.5 detik), tidak berebut bandwidth awal
     if (streamUrl != null) {
@@ -735,29 +749,106 @@ class PlayerStateNotifier extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _loadLyricsAsync(Song song) async {
+  /// Pastikan lirik dimuat saat user membuka panel Lirik (termasuk sesi restored atau retry)
+  void ensureLyricsLoaded() {
+    final song = _currentSong;
+    if (song == null) return;
+    if (_isLoadingLyrics) return;
+    if (_parsedLyrics.isNotEmpty || (_plainLyrics != null && _plainLyrics!.trim().isNotEmpty)) {
+      return;
+    }
+    _loadLyricsAsync(song);
+  }
+
+  /// Muat ulang lirik secara manual (tombol "Cari Ulang Lirik")
+  Future<void> reloadLyrics({bool forceRefresh = true}) async {
+    final song = _currentSong;
+    if (song == null) return;
+    await _loadLyricsAsync(song, forceRefresh: forceRefresh);
+  }
+
+  void _applyLyricsText(String lyrics) {
+    _currentLyrics = lyrics;
+    if (lyrics.contains('[') && lyrics.contains(']')) {
+      _parsedLyrics = LyricLine.parseLrc(lyrics);
+      if (_parsedLyrics.isEmpty) {
+        _plainLyrics = lyrics;
+      } else {
+        _plainLyrics = null;
+      }
+    } else {
+      _parsedLyrics = [];
+      _plainLyrics = lyrics;
+    }
+  }
+
+  Future<void> _loadLyricsAsync(Song song, {bool forceRefresh = false}) async {
+    final int reqId = ++_lyricsRequestId;
+    final String videoId = song.youtubeId ??
+        (song.id.startsWith('yt_') ? song.id.substring(3) : song.id);
+    final String cacheKey = videoId.isNotEmpty ? videoId : song.id;
+
+    if (!forceRefresh) {
+      // 1. Instant RAM Cache (0ms)
+      final memHit = _lyricsMemoryCache[cacheKey];
+      if (memHit != null && memHit.trim().isNotEmpty) {
+        if (_lyricsRequestId != reqId || _currentSong?.id != song.id) return;
+        _applyLyricsText(memHit);
+        _isLoadingLyrics = false;
+        notifyListeners();
+        return;
+      }
+    } else {
+      _lyricsMemoryCache.remove(cacheKey);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('yt_lyrics_cache_$cacheKey');
+      } catch (_) {}
+    }
+
     _isLoadingLyrics = true;
     _parsedLyrics = [];
     _plainLyrics = null;
     notifyListeners();
+
     try {
+      // 2. Persistent Disk Cache (< 5ms, juga bisa tampil saat offline!)
+      if (!forceRefresh) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final diskHit = prefs.getString('yt_lyrics_cache_$cacheKey');
+          if (diskHit != null && diskHit.trim().isNotEmpty) {
+            if (_lyricsRequestId != reqId || _currentSong?.id != song.id) return;
+            _lyricsMemoryCache[cacheKey] = diskHit;
+            _applyLyricsText(diskHit);
+            _isLoadingLyrics = false;
+            notifyListeners();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // 3. Parallel Multi-Source Fetch (LRCLIB Smart + YTM Official videoId + Fallbacks)
+      final effectiveDuration = _duration.inSeconds > 0 ? _duration.inSeconds : song.durationSeconds;
       final lyrics = await _musicService.getSongLyrics(
         song.title,
         song.artist,
-        durationSeconds: song.durationSeconds,
+        durationSeconds: effectiveDuration,
+        videoId: videoId,
       );
-      if (_currentSong?.id == song.id && lyrics != null && lyrics.trim().isNotEmpty) {
-        _currentLyrics = lyrics;
-        if (lyrics.contains('[') && lyrics.contains(']')) {
-          _parsedLyrics = LyricLine.parseLrc(lyrics);
-          if (_parsedLyrics.isEmpty) {
-            _plainLyrics = lyrics;
-          }
-        } else {
-          _plainLyrics = lyrics;
-        }
+
+      if (_lyricsRequestId != reqId || _currentSong?.id != song.id) return;
+
+      if (lyrics != null && lyrics.trim().isNotEmpty) {
+        _lyricsMemoryCache[cacheKey] = lyrics;
+        _applyLyricsText(lyrics);
+        SharedPreferences.getInstance().then((prefs) {
+          prefs.setString('yt_lyrics_cache_$cacheKey', lyrics);
+        }).catchError((_) {});
       }
     } catch (_) {}
+
+    if (_lyricsRequestId != reqId || _currentSong?.id != song.id) return;
     _isLoadingLyrics = false;
     notifyListeners();
   }
@@ -930,7 +1021,7 @@ class PlayerStateNotifier extends ChangeNotifier {
       final wasPlaying = _player.playing;
 
       bool sourceSet = false;
-      final kHeaders = YoutubeAudioExtractor.getStreamHeaders(baseSong.youtubeId ?? baseSong.id);
+      final kHeaders = YoutubeAudioExtractor.getStreamHeaders(targetKaraoke.youtubeId ?? targetKaraoke.id);
       for (final url in streamUrls) {
         try {
           final uri = Uri.parse(url);
